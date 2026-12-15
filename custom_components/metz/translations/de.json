@@ -24,9 +24,6 @@
   },
   "entity": {
     "button": {
-      "wake": {
-        "name": "Einschalten"
-      },
       "function_9": {
         "name": "Bildformat"
       },
@@ -42,17 +39,11 @@
       "function_39": {
         "name": "Bildeinstellungen"
       },
-      "function_43": {
-        "name": "Lautsprechermenü"
-      },
-      "function_44": {
-        "name": "Demo-Menü"
-      },
       "function_screen": {
         "name": "Bildschirm ein/aus"
       },
       "function_mute": {
-        "name": "Ton ein/aus"
+        "name": "Mute"
       },
       "function_ch_up": {
         "name": "Nächster Sender"
@@ -94,13 +85,13 @@
         "name": "Ausschalten"
       },
       "function_status": {
-        "name": "Status und Quellen aktualisieren"
-      },
-      "function_functions": {
-        "name": "Sonderfunktionen abfragen"
+        "name": "Status aktualisieren"
       },
       "function_epg": {
         "name": "Programmübersicht (EPG)"
+      },
+      "function_tv_power": {
+        "name": "Fernseher ein/aus"
       }
     },
     "select": {

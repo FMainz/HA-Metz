@@ -41,6 +41,25 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             await button.async_press()
             self.c.command.assert_awaited_with(self.c.tv.key, key)
 
+    async def test_tv_toggle(self):
+        buttons = []
+        self.c.turn_on = AsyncMock()
+        entry = Mock(runtime_data=self.c, data={"mac": "02:00:00:00:00:01"})
+        await self.button.async_setup_entry(None, entry, buttons.extend)
+        self.assertFalse({"wake", "off"} & {b.action for b in buttons})
+        button = next(b for b in buttons if b.action == "tv_power")
+        await button.async_press()
+        self.c.command.assert_awaited_once_with(self.c.tv.key, "off")
+        for phase in ("off", "unknown", "turning_off"):
+            self.c.phase = phase
+            self.assertTrue(button.available)
+            await button.async_press()
+        self.c.phase = "turning_on"
+        self.assertFalse(button.available)
+        await button.async_press()
+        self.assertEqual(self.c.turn_on.await_count, 3)
+        self.c.command.assert_awaited_once()
+
     async def test_status_button(self):
         self.c.phase = "off"
         button = self.button.MetzButton(self.c, "status")
@@ -49,15 +68,14 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.c.async_request_refresh.assert_awaited_once()
         self.c.command.assert_not_awaited()
 
-    async def test_function_query(self):
-        button = self.button.MetzButton(self.c, "functions")
-        button.async_write_ha_state = Mock()
-        self.c.command.return_value = [1, 9, 22, 43]
-        await button.async_press()
-        self.c.command.assert_awaited_once_with(self.button.functions, self.c.tv.host)
-        self.assertEqual(button.extra_state_attributes["unknown_ids"], [1])
-        self.assertEqual(button.extra_state_attributes["function_count"], 4)
-        button.async_write_ha_state.assert_called_once()
+    async def test_function_query_is_console_only(self):
+        buttons = []
+        await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
+        actions = {button.action for button in buttons}
+        self.assertNotIn("functions", actions)
+        self.assertTrue({"status", "screen", 9, 11, 28, 31, 39, "mute"} <= actions)
+        self.assertNotIn(43, actions)
+        self.assertNotIn(44, actions)
 
     async def test_input(self):
         self.assertEqual(self.source.current_option, "Metz-TV")

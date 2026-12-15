@@ -1,0 +1,75 @@
+{
+  "entity": {
+    "button": {
+      "function_39": {
+        "default": "mdi:application-cog-outline"
+      },
+      "function_tv_power": {
+        "default": "mdi:power"
+      },
+      "function_off": {
+        "default": "mdi:power"
+      },
+      "function_9": {
+        "default": "mdi:aspect-ratio"
+      },
+      "function_screen": {
+        "default": "mdi:monitor-off"
+      },
+      "function_31": {
+        "default": "mdi:equalizer"
+      },
+      "function_vol_up": {
+        "default": "mdi:volume-plus"
+      },
+      "function_vol_down": {
+        "default": "mdi:volume-minus"
+      },
+      "function_mute": {
+        "default": "mdi:volume-mute"
+      },
+      "function_menu": {
+        "default": "mdi:menu"
+      },
+      "function_exit": {
+        "default": "mdi:location-exit"
+      },
+      "function_up": {
+        "default": "mdi:arrow-up"
+      },
+      "function_down": {
+        "default": "mdi:arrow-down"
+      },
+      "function_left": {
+        "default": "mdi:arrow-left"
+      },
+      "function_right": {
+        "default": "mdi:arrow-right"
+      },
+      "function_ch_up": {
+        "default": "mdi:chevron-double-up"
+      },
+      "function_ch_down": {
+        "default": "mdi:chevron-double-down"
+      },
+      "function_epg": {
+        "default": "mdi:television-guide"
+      },
+      "function_ok": {
+        "default": "mdi:check-circle-outline"
+      },
+      "function_11": {
+        "default": "mdi:timer-sand"
+      },
+      "function_status": {
+        "default": "mdi:update"
+      },
+      "function_28": {
+        "default": "mdi:tune"
+      },
+      "function_back": {
+        "default": "mdi:arrow-u-left-top"
+      }
+    }
+  }
+}

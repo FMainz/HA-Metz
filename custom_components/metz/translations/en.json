@@ -24,9 +24,6 @@
   },
   "entity": {
     "button": {
-      "wake": {
-        "name": "Power on"
-      },
       "function_9": {
         "name": "Picture format"
       },
@@ -42,17 +39,11 @@
       "function_39": {
         "name": "Picture settings"
       },
-      "function_43": {
-        "name": "Speaker menu"
-      },
-      "function_44": {
-        "name": "Demo menu"
-      },
       "function_screen": {
         "name": "Screen on/off"
       },
       "function_mute": {
-        "name": "Toggle mute"
+        "name": "Mute"
       },
       "function_ch_up": {
         "name": "Next channel"
@@ -94,13 +85,13 @@
         "name": "Power off"
       },
       "function_status": {
-        "name": "Refresh status and sources"
-      },
-      "function_functions": {
-        "name": "Query special functions"
+        "name": "Refresh status"
       },
       "function_epg": {
         "name": "Program guide (EPG)"
+      },
+      "function_tv_power": {
+        "name": "TV on/off"
       }
     },
     "select": {
