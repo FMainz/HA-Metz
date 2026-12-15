@@ -39,6 +39,16 @@ Die Auswahlliste „Eingangsquelle“ und der Media Player verwenden dieselben v
 
 Die Buttons „Nächster Sender“, „Vorheriger Sender“, „Lauter“, „Leiser“ und „Ton ein/aus“ senden einzelne Fernbedienungstasten. Für den Senderwechsel am internen Tuner zuerst „Metz-TV“ wählen. „Ton ein/aus“ schaltet die Stummschaltung um. Der aktuelle Tonzustand wird nicht zurückgemeldet.
 
+| Testprogramm | Bedienung in Home Assistant |
+| --- | --- |
+| `epg` | Programmübersicht (EPG) am Fernseher öffnen. Sendungsdaten werden dabei nicht in Home Assistant eingelesen. |
+| `menu`, `up`, `down`, `left`, `right`, `ok` | Menü, vier Richtungstasten und OK |
+| `back`, `exit` | Zurück und Menü verlassen |
+| `aus`, `ein` | Ausschalten und bei hinterlegter MAC-Adresse Einschalten |
+| `status` | Status und Quellen aktualisieren. Das Ergebnis erscheint im Media Player und in der Eingangsquelle. |
+| `funktionen` | Sonderfunktionen abfragen. Unter Entwicklerwerkzeuge → Zustände beim Button zeigen `function_count`, `function_ids` und `unknown_ids` das letzte erfolgreiche Ergebnis. |
+| `?`, `q` | Hilfe und Ende gelten nur für das Terminalprogramm. |
+
 ### Sonderfunktionen
 
 Die Buttons rufen Bildformat (9), Sleep-Timer (11), Bildschirm ein/aus, Toneinstellungen (28), Equalizer (31), Bildeinstellungen (39), Lautsprechermenü (43) und Demo-Menü (44) auf. Vor jedem Aufruf prüft die Integration die vom TV gemeldeten IDs auf TCP-Port 1938. Die Zuordnungen wurden am Topas geprüft. Menüaufrufe bestätigen keine Einstellungsänderung.

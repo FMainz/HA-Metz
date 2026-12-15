@@ -65,7 +65,7 @@ class Coordinator(DataUpdateCoordinator):
     async def command(self, method, value):
         async with self.lock:
             try:
-                await self.hass.async_add_executor_job(method, value)
+                result = await self.hass.async_add_executor_job(method, value)
             except (MetzError, OSError) as exc:
                 raise HomeAssistantError(str(exc)) from exc
             if method == self.tv.key and value in ("off", "power"):
@@ -74,6 +74,7 @@ class Coordinator(DataUpdateCoordinator):
                 self.shutdown = Shutdown(monotonic())
                 self.transition("turning_off")
                 self.async_set_updated_data(Status({}, None, None))
+            return result
 
     async def _async_update_data(self):
         async with self.lock:

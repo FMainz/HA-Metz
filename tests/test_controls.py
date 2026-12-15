@@ -35,10 +35,29 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
     async def test_buttons(self):
         buttons = []
         await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
-        for key in ("mute", "ch_up", "ch_down", "vol_up", "vol_down"):
+        for key in ("mute", "ch_up", "ch_down", "vol_up", "vol_down",
+                    "epg", "menu", "up", "down", "left", "right", "ok", "back", "exit", "off"):
             button = next(b for b in buttons if b.action == key)
             await button.async_press()
             self.c.command.assert_awaited_with(self.c.tv.key, key)
+
+    async def test_status_button(self):
+        self.c.phase = "off"
+        button = self.button.MetzButton(self.c, "status")
+        self.assertTrue(button.available)
+        await button.async_press()
+        self.c.async_request_refresh.assert_awaited_once()
+        self.c.command.assert_not_awaited()
+
+    async def test_function_query(self):
+        button = self.button.MetzButton(self.c, "functions")
+        button.async_write_ha_state = Mock()
+        self.c.command.return_value = [1, 9, 22, 43]
+        await button.async_press()
+        self.c.command.assert_awaited_once_with(self.button.functions, self.c.tv.host)
+        self.assertEqual(button.extra_state_attributes["unknown_ids"], [1])
+        self.assertEqual(button.extra_state_attributes["function_count"], 4)
+        button.async_write_ha_state.assert_called_once()
 
     async def test_input(self):
         self.assertEqual(self.source.current_option, "Metz-TV")

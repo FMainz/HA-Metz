@@ -65,6 +65,42 @@
       },
       "function_vol_down": {
         "name": "Volume down"
+      },
+      "function_menu": {
+        "name": "Menu"
+      },
+      "function_up": {
+        "name": "Up"
+      },
+      "function_down": {
+        "name": "Down"
+      },
+      "function_left": {
+        "name": "Left"
+      },
+      "function_right": {
+        "name": "Right"
+      },
+      "function_ok": {
+        "name": "OK"
+      },
+      "function_back": {
+        "name": "Back"
+      },
+      "function_exit": {
+        "name": "Exit menu"
+      },
+      "function_off": {
+        "name": "Power off"
+      },
+      "function_status": {
+        "name": "Refresh status and sources"
+      },
+      "function_functions": {
+        "name": "Query special functions"
+      },
+      "function_epg": {
+        "name": "Program guide (EPG)"
       }
     },
     "select": {
