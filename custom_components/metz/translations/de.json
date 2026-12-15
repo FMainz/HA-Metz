@@ -98,6 +98,11 @@
       "input_source": {
         "name": "Eingangsquelle"
       }
+    },
+    "number": {
+      "channel": {
+        "name": "Programmspeicherplatz"
+      }
     }
   }
 }

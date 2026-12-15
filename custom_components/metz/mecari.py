@@ -1,4 +1,4 @@
-"""Metz native commands. See LICENSE.metz-desktop-remote."""
+"""Metz native commands. See LICENSE."""
 import socket
 import struct
 

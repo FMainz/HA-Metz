@@ -2,6 +2,8 @@
 from homeassistant.components.media_player import (
     MediaPlayerState, MediaPlayerDeviceClass, MediaPlayerEntity, MediaPlayerEntityFeature as Feature,
 )
+from homeassistant.exceptions import ServiceValidationError
+
 from .sources import SourceEntity
 
 
@@ -12,15 +14,32 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class MetzPlayer(SourceEntity, MediaPlayerEntity):
     _attr_name = None
     _attr_device_class = MediaPlayerDeviceClass.TV
-    _attr_supported_features = Feature.SELECT_SOURCE | Feature.VOLUME_STEP | Feature.TURN_OFF
 
-    def __init__(self, coordinator):
-        super().__init__(coordinator)
-        if coordinator.mac:
-            self._attr_supported_features |= Feature.TURN_ON
+    @property
+    def supported_features(self):
+        features = Feature.SELECT_SOURCE | Feature.VOLUME_STEP | Feature.TURN_OFF
+        if self.coordinator.mac:
+            features |= Feature.TURN_ON
+        if self.coordinator.tuner_active:
+            features |= Feature.NEXT_TRACK | Feature.PREVIOUS_TRACK | Feature.PLAY_MEDIA
+        return features
+
+    async def async_media_next_track(self):
+        await self.press("ch_up")
+
+    async def async_media_previous_track(self):
+        await self.press("ch_down")
+
+    async def async_play_media(self, media_type, media_id, **kwargs):
+        if media_type != "channel":
+            raise ServiceValidationError("Only channel numbers are supported")
+        await self.coordinator.select_channel(str(media_id))
 
     @property
     def state(self):
+        # The TV reports its input, but no separate live playback status.
+        if self.coordinator.tuner_active:
+            return MediaPlayerState.PLAYING
         return {"on": MediaPlayerState.ON, "off": MediaPlayerState.OFF}.get(
             self.coordinator.phase
         )

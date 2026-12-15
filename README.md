@@ -71,7 +71,7 @@ Die verfügbaren Tastennamen stehen in KEYS in client.py. mute und power sind Um
 
 ## Entwicklung
 
-Protokollreferenz ist [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Komponenten verwenden RCRService über SOAP und mecari über TCP. Der MIT-Lizenztext des Referenzprojekts liegt in [LICENSE.metz-desktop-remote](custom_components/metz/LICENSE.metz-desktop-remote). Die Tests simulieren HTTP-Antworten und benötigen weder Fernseher noch Home Assistant.
+Protokollreferenz ist [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Komponenten verwenden RCRService über SOAP und mecari über TCP. Die Tests simulieren HTTP-Antworten und benötigen weder Fernseher noch Home Assistant.
 
 ```bash
 python3 -m unittest discover -s tests
@@ -93,4 +93,4 @@ Für eine Startmessung den Fernseher vollständig in den Standby wechseln lassen
 
 ## Lizenz
 
-HA-Metz steht unter der [MIT-Lizenz](LICENSE). Copyright © 2026 Frank Mainz. Für übernommene Bestandteile von metz-desktop-remote gilt zusätzlich der [ursprüngliche MIT-Lizenzhinweis](custom_components/metz/LICENSE.metz-desktop-remote).
+HA-Metz steht unter der [MIT-Lizenz](LICENSE). Copyright © 2026 Frank Mainz. Für übernommene Bestandteile von metz-desktop-remote gilt zusätzlich der [ursprüngliche MIT-Lizenzhinweis](https://github.com/solaris256/metz-desktop-remote/blob/main/LICENSE).

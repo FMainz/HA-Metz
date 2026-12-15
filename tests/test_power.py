@@ -90,3 +90,18 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.c.phase, "unknown")
         await self.tick(45)
         self.assertEqual(self.c.phase, "off")
+
+    async def test_channel_digits(self):
+        self.c.data = await self.tick(0)
+        await self.c.select_channel("102")
+        self.assertEqual([c.args[0] for c in self.c.tv.key.call_args_list], ["1", "0", "2"])
+
+    async def test_reject_invalid_channel(self):
+        self.c.data = await self.tick(0)
+        for value in ("0", "", "1.5", "-1", "12345", "abc"):
+            with self.assertRaises(RuntimeError):
+                await self.c.select_channel(value)
+        self.c.data.active = 16
+        with self.assertRaises(RuntimeError):
+            await self.c.select_channel("12")
+        self.c.tv.key.assert_not_called()

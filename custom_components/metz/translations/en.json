@@ -98,6 +98,11 @@
       "input_source": {
         "name": "Input source"
       }
+    },
+    "number": {
+      "channel": {
+        "name": "Channel number"
+      }
     }
   }
 }

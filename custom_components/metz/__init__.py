@@ -16,7 +16,7 @@ from .wol import wake
 from .screen import ScreenToggle
 
 DOMAIN = "metz"
-PLATFORMS = [Platform.MEDIA_PLAYER, Platform.REMOTE, Platform.BUTTON, Platform.SELECT]
+PLATFORMS = [Platform.MEDIA_PLAYER, Platform.REMOTE, Platform.BUTTON, Platform.SELECT, Platform.NUMBER]
 
 
 class Coordinator(DataUpdateCoordinator):
@@ -58,6 +58,25 @@ class Coordinator(DataUpdateCoordinator):
             except OSError as exc:
                 raise HomeAssistantError(str(exc)) from exc
             self.async_set_updated_data(Status({}, None, None))
+
+    @property
+    def tuner_active(self):
+        return self.phase == "on" and self.data is not None and self.data.active == 0
+
+    async def select_channel(self, digits):
+        if not (1 <= len(digits) <= 4 and digits.isascii() and digits.isdecimal()
+                and int(digits) > 0):
+            raise HomeAssistantError("Enter a channel number from 1 to 9999")
+        async with self.lock:
+            if not self.tuner_active:
+                raise HomeAssistantError("Select Metz-TV first")
+            try:
+                for index, digit in enumerate(digits):
+                    if index:
+                        await asyncio.sleep(0.3)
+                    await self.hass.async_add_executor_job(self.tv.key, digit)
+            except MetzError as exc:
+                raise HomeAssistantError(str(exc)) from exc
 
     async def special(self, number):
         await self.command(partial(execute, self.tv.host), number)

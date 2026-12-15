@@ -1,11 +1,22 @@
 """Check the direct controls with simulated Home Assistant base classes."""
 import importlib
+from enum import IntFlag
 import sys
 import types
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from test_power import load_module
+
+
+class Features(IntFlag):
+    SELECT_SOURCE = 1
+    VOLUME_STEP = 2
+    TURN_OFF = 4
+    TURN_ON = 8
+    NEXT_TRACK = 16
+    PREVIOUS_TRACK = 32
+    PLAY_MEDIA = 64
 
 
 class BaseEntity:
@@ -19,13 +30,23 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         module = load_module()
         fake = types.SimpleNamespace(CoordinatorEntity=BaseEntity, HomeAssistantError=RuntimeError,
-                                     ButtonEntity=object, SelectEntity=object)
+                                     ButtonEntity=object, SelectEntity=object,
+                                     ServiceValidationError=ValueError,
+                                     NumberEntity=object, NumberMode=Mock(),
+                                     MediaPlayerEntity=object, MediaPlayerEntityFeature=Features,
+                                     MediaPlayerDeviceClass=Mock(),
+                                     MediaPlayerState=types.SimpleNamespace(
+                                         PLAYING="playing", ON="on", OFF="off"))
         with patch.dict(sys.modules, {
             "test_metz": module, "test_metz.mecari": module.mecari,
             "homeassistant.helpers.update_coordinator": fake,
             "homeassistant.exceptions": fake, "homeassistant.components.select": fake,
             "homeassistant.components.button": fake,
+            "homeassistant.components.number": fake,
+            "homeassistant.components.media_player": fake,
         }):
+            self.player = importlib.import_module("test_metz.media_player")
+            self.number = importlib.import_module("test_metz.number")
             self.button = importlib.import_module("test_metz.button")
             self.select = importlib.import_module("test_metz.select")
         self.c = Mock(phase="on", command=AsyncMock(), async_request_refresh=AsyncMock())
@@ -93,3 +114,32 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await self.source.async_select_option("HDMI")
         self.c.command.assert_not_called()
+
+    async def test_player_channels(self):
+        player = self.player.MetzPlayer(self.c)
+        self.c.tuner_active = True
+        self.c.select_channel = AsyncMock()
+        self.assertEqual(player.state, "playing")
+        controls = Features.NEXT_TRACK | Features.PREVIOUS_TRACK | Features.PLAY_MEDIA
+        self.assertEqual(player.supported_features & controls, controls)
+        await player.async_media_next_track()
+        self.c.command.assert_awaited_with(self.c.tv.key, "ch_up")
+        await player.async_media_previous_track()
+        self.c.command.assert_awaited_with(self.c.tv.key, "ch_down")
+        await player.async_play_media("channel", "12")
+        self.c.select_channel.assert_awaited_once_with("12")
+        self.c.tuner_active = False
+        self.assertEqual(player.state, "on")
+        self.assertFalse(player.supported_features & controls)
+
+    async def test_number_entry(self):
+        field = self.number.ChannelNumber(self.c)
+        self.c.select_channel = AsyncMock()
+        self.c.tuner_active = True
+        self.assertTrue(field.available)
+        await field.async_set_native_value(123.0)
+        self.c.select_channel.assert_awaited_once_with("123")
+        with self.assertRaises(ValueError):
+            await field.async_set_native_value(1.5)
+        self.c.tuner_active = False
+        self.assertFalse(field.available)
