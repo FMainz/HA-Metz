@@ -26,6 +26,7 @@ class Coordinator(DataUpdateCoordinator):
         self.tv = Client(entry.data["host"])
         self.lock = asyncio.Lock()
         self.screen = ScreenToggle()
+        self.muted = None
 
         self.mac = entry.data.get("mac")
         self.phase = "unknown"
@@ -36,6 +37,7 @@ class Coordinator(DataUpdateCoordinator):
     def transition(self, phase):
         if phase in ("off", "turning_off", "turning_on") and phase != self.phase:
             self.screen.reset()
+            self.muted = None
         self.phase = phase
         self.update_interval = timedelta(seconds=1 if phase.startswith("turning") else 15)
 
@@ -81,7 +83,24 @@ class Coordinator(DataUpdateCoordinator):
     async def special(self, number):
         await self.command(partial(execute, self.tv.host), number)
 
+    async def mute(self, target=None):
+        """Share the last inferred state across the player, remote and button."""
+        async with self.lock:
+            if target is not None and target == self.muted:
+                return
+            # There is no discrete mute or readback. Assume audio on at startup.
+            if self.muted is None and target is False:
+                return
+            try:
+                await self.hass.async_add_executor_job(self.tv.key, "mute")
+            except MetzError as exc:
+                raise HomeAssistantError(str(exc)) from exc
+            self.muted = not self.muted
+            self.async_update_listeners()
+
     async def command(self, method, value):
+        if method == self.tv.key and value == "mute":
+            return await self.mute()
         async with self.lock:
             try:
                 result = await self.hass.async_add_executor_job(method, value)

@@ -17,7 +17,7 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
 
     @property
     def supported_features(self):
-        features = Feature.SELECT_SOURCE | Feature.VOLUME_STEP | Feature.TURN_OFF
+        features = Feature.SELECT_SOURCE | Feature.VOLUME_STEP | Feature.VOLUME_MUTE | Feature.TURN_OFF
         if self.coordinator.mac:
             features |= Feature.TURN_ON
         if self.coordinator.tuner_active:
@@ -54,6 +54,13 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
 
     async def async_select_source(self, source):
         await self.select_input(source)
+
+    @property
+    def is_volume_muted(self):
+        return self.coordinator.muted
+
+    async def async_mute_volume(self, mute):
+        await self.coordinator.mute(mute)
 
     async def async_volume_up(self):
         await self.press("vol_up")

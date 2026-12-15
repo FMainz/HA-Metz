@@ -103,6 +103,11 @@
       "channel": {
         "name": "Channel number"
       }
+    },
+    "remote": {
+      "remote_control": {
+        "name": "Remote control"
+      }
     }
   }
 }

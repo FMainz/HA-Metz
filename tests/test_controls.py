@@ -17,6 +17,7 @@ class Features(IntFlag):
     NEXT_TRACK = 16
     PREVIOUS_TRACK = 32
     PLAY_MEDIA = 64
+    VOLUME_MUTE = 128
 
 
 class BaseEntity:
@@ -30,7 +31,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         module = load_module()
         fake = types.SimpleNamespace(CoordinatorEntity=BaseEntity, HomeAssistantError=RuntimeError,
-                                     ButtonEntity=object, SelectEntity=object,
+                                     ButtonEntity=object, SelectEntity=object, RemoteEntity=object,
                                      ServiceValidationError=ValueError,
                                      NumberEntity=object, NumberMode=Mock(),
                                      MediaPlayerEntity=object, MediaPlayerEntityFeature=Features,
@@ -38,6 +39,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
                                      MediaPlayerState=types.SimpleNamespace(
                                          PLAYING="playing", ON="on", OFF="off"))
         with patch.dict(sys.modules, {
+            "test_metz.client": module.client, "homeassistant.components.remote": fake,
             "test_metz": module, "test_metz.mecari": module.mecari,
             "homeassistant.helpers.update_coordinator": fake,
             "homeassistant.exceptions": fake, "homeassistant.components.select": fake,
@@ -45,6 +47,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             "homeassistant.components.number": fake,
             "homeassistant.components.media_player": fake,
         }):
+            self.remote = importlib.import_module("test_metz.remote")
             self.player = importlib.import_module("test_metz.media_player")
             self.number = importlib.import_module("test_metz.number")
             self.button = importlib.import_module("test_metz.button")
@@ -143,3 +146,13 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             await field.async_set_native_value(1.5)
         self.c.tuner_active = False
         self.assertFalse(field.available)
+
+    async def test_player_mute(self):
+        self.c.mute = AsyncMock()
+        player = self.player.MetzPlayer(self.c)
+        self.assertTrue(player.supported_features & Features.VOLUME_MUTE)
+        await player.async_mute_volume(True)
+        self.c.mute.assert_awaited_once_with(True)
+
+    def test_remote_disabled_by_default(self):
+        self.assertIs(self.remote.MetzRemote._attr_entity_registry_enabled_default, False)

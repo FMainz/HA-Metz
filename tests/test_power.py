@@ -105,3 +105,17 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await self.c.select_channel("12")
         self.c.tv.key.assert_not_called()
+
+    async def test_shared_mute(self):
+        self.c.async_update_listeners = Mock()
+        await self.c.mute(False)
+        self.c.tv.key.assert_not_called()
+        await self.c.mute(True)
+        await self.c.mute(True)
+        self.c.tv.key.assert_called_once_with("mute")
+        self.assertTrue(self.c.muted)
+        await self.c.command(self.c.tv.key, "mute")
+        self.assertFalse(self.c.muted)
+        self.assertEqual(self.c.async_update_listeners.call_count, 2)
+        self.c.transition("off")
+        self.assertIsNone(self.c.muted)

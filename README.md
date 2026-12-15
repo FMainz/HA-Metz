@@ -25,7 +25,7 @@ Der Aufruf sendet ausschließlich GetDeviceList über HTTP an TCP-Port 49200. Di
 
 Den Ordner custom_components/metz einschließlich translations nach /config/custom_components/metz kopieren. Home Assistant neu starten und unter Einstellungen → Geräte & Dienste → Integration hinzufügen nach Metz Classic suchen. Eine feste IPv4-Adresse oder DHCP-Reservierung verwenden.
 
-Der Media Player bietet Quellenwahl, Lautstärkeschritte und Ausschalten. Mit optionaler LAN-MAC-Adresse können Media Player, Fernbedienung und ein eigener Button den Fernseher über Wake-on-LAN einschalten. Dazu müssen UDP-Broadcasts auf Port 9 den TV erreichen.
+Der Media Player bietet Quellenwahl, Lautstärkeschritte und Ausschalten. Mit optionaler LAN-MAC-Adresse können Media Player, Fernsteuerung und ein eigener Button den Fernseher über Wake-on-LAN einschalten. Dazu müssen UDP-Broadcasts auf Port 9 den TV erreichen.
 
 ### Betriebszustand
 
@@ -56,18 +56,30 @@ Die Buttons rufen Bildformat (9), Sleep-Timer (11), Bildschirm ein/aus, Toneinst
 
 „Bildschirm ein/aus“ sendet abwechselnd Funktion 22 und die Zurück-Taste. Der erste Druck nach dem Laden der Integration oder einem erkannten Neustart des Fernsehers schaltet das Bild aus. Zwischen zwei Befehlen liegt mindestens eine Sekunde. Während der Wartezeit wird nur ein weiterer Tastendruck vorgemerkt. Der Fernseher meldet den Bildschirmzustand nicht zurück. Wurde das Bild anderweitig aktiviert, kann der nächste Druck ein Menü schließen. In diesem Fall erneut drücken.
 
-Für remote.send_command die tatsächliche Entitäts-ID der Fernbedienung einsetzen.
+### Fernsteuerung
+
+Die Entität „Fernsteuerung“ ist bei der ersten Einrichtung standardmäßig deaktiviert. Wenn du Befehlssequenzen nutzen möchtest, öffne **Einstellungen → Geräte & Dienste → Entitäten** und suche nach „Fernsteuerung“. Wähle die Entität deines Metz-Fernsehers aus und aktiviere sie in den Entitätseinstellungen. Bei einem Update bleibt die bisherige Einstellung erhalten.
+
+Mit dem Schalter „Fernsteuerung“ schaltest du den Fernseher ein und aus. Über dieselbe Entität kannst du in Automatisierungen und Skripten mit `remote.send_command` einzelne Tasten oder ganze Befehlssequenzen senden.
+
+Das Beispiel öffnet das Menü, geht zweimal nach unten und bestätigt mit OK. Zwischen den Tastendrücken liegt jeweils eine halbe Sekunde. Welcher Menüpunkt ausgewählt wird, hängt von der Ausgangsposition ab.
+
+Ersetze `remote.metz_classic_remote` durch die Entitäts-ID deiner Fernsteuerung. Du findest sie auf der Geräteseite des Fernsehers in den Einstellungen der Entität.
 
 ```yaml
 action: remote.send_command
 target:
   entity_id: remote.metz_classic_remote
 data:
-  command: ["menu", "down", "ok"]
+  command:
+    - menu
+    - down
+    - down
+    - ok
   delay_secs: 0.5
 ```
 
-Die verfügbaren Tastennamen stehen in KEYS in client.py. mute und power sind Umschalttasten. Für gezieltes Ausschalten ist off vorgesehen. Gedrückthalten wird noch nicht unterstützt.
+Die verfügbaren [Tastennamen](custom_components/metz/client.py) stehen unter `KEYS`. Die Tasten `mute` und `power` schalten jeweils um. Zum gezielten Ausschalten verwende `off`. Gedrückthalten wird noch nicht unterstützt.
 
 ## Entwicklung
 

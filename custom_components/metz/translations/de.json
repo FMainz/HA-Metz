@@ -103,6 +103,11 @@
       "channel": {
         "name": "Programmspeicherplatz"
       }
+    },
+    "remote": {
+      "remote_control": {
+        "name": "Fernsteuerung"
+      }
     }
   }
 }
