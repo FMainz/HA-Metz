@@ -1,0 +1,92 @@
+"""Simulate coordinator timing without network or a Home Assistant installation."""
+import importlib.util
+from pathlib import Path
+import sys
+import types
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+
+class Base:
+    def __init__(self, hass, *args, **kwargs):
+        self.hass = hass
+
+    def async_set_updated_data(self, data):
+        self.data = data
+
+
+def load_module():
+    path = Path(__file__).resolve().parents[1] / "custom_components/metz/__init__.py"
+    spec = importlib.util.spec_from_file_location("test_metz", path)
+    module = importlib.util.module_from_spec(spec)
+    fake = types.SimpleNamespace(Platform=Mock(), HomeAssistantError=RuntimeError,
+                                 DataUpdateCoordinator=Base, UpdateFailed=RuntimeError)
+    with patch.dict(sys.modules, {"test_metz": module, "homeassistant.const": fake,
+                                  "homeassistant.exceptions": fake,
+                                  "homeassistant.helpers.update_coordinator": fake}):
+        spec.loader.exec_module(module)
+    return module
+
+
+class PowerTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.m = load_module()
+        self.m.monotonic = Mock(return_value=0)
+        self.m.ping = AsyncMock(return_value=False)
+        self.m.wake = Mock()
+        hass = Mock()
+        hass.async_add_executor_job = AsyncMock(side_effect=lambda fn,*args: fn(*args))
+        self.c = self.m.Coordinator(hass, Mock(data={"host":"192.0.2.1","mac":"02:00:00:00:00:01"}))
+        self.c.tv = Mock()
+        self.c.tv.status.return_value = self.m.Status({}, 0, 0)
+
+    async def tick(self, seconds):
+        self.m.monotonic.return_value = seconds
+        return await self.c._async_update_data()
+
+    async def test_returning_ping_and_pending_wake(self):
+        await self.c.command(self.c.tv.key, "off")
+        await self.c.turn_on()
+        await self.tick(1)
+        self.m.ping.return_value = True
+        await self.tick(8)
+        self.m.ping.return_value = False
+        await self.tick(12)
+        await self.tick(21)
+        self.m.wake.assert_not_called()
+        await self.tick(22)
+        await self.c.turn_on()
+        self.m.wake.assert_called_once()
+        self.assertEqual(self.c.phase, "turning_on")
+        await self.tick(41)
+        self.c.tv.status.assert_not_called()
+        await self.tick(42)
+        self.assertEqual(self.c.phase, "on")
+
+    async def test_no_ping_binary(self):
+        self.m.ping.return_value = None
+        await self.c.command(self.c.tv.key, "off")
+        await self.c.turn_on()
+        await self.tick(1)
+        await self.tick(31)
+        self.m.wake.assert_not_called()
+        self.assertEqual(self.c.phase, "on")
+
+    async def test_timeout(self):
+        await self.c.turn_on()
+        self.c.tv.status.side_effect = self.m.MetzError()
+        await self.tick(59)
+        with self.assertRaises(RuntimeError):
+            await self.tick(60)
+        self.assertEqual(self.c.phase, "unknown")
+
+    async def test_external_shutdown(self):
+        await self.tick(0)
+        error = self.m.MetzError()
+        error.__cause__ = ConnectionRefusedError()
+        self.c.tv.status.side_effect = error
+        await self.tick(15)
+        await self.tick(30)
+        self.assertEqual(self.c.phase, "unknown")
+        await self.tick(45)
+        self.assertEqual(self.c.phase, "off")

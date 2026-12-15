@@ -1,0 +1,31 @@
+"""Common device information."""
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from . import DOMAIN
+
+
+class MetzEntity(CoordinatorEntity):
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator):
+        super().__init__(coordinator)
+        host = coordinator.tv.host
+        self._attr_unique_id = host
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, host)}, "manufacturer": "Metz",
+            "name": f"Metz Classic {host}",
+        }
+
+    @property
+    def extra_state_attributes(self):
+        data = self.coordinator.data
+        return {"power_state_raw": data.power if data else None,
+                "power_phase": self.coordinator.phase}
+
+    async def async_turn_on(self, **kwargs):
+        await self.coordinator.turn_on()
+
+    async def press(self, key):
+        await self.coordinator.command(self.coordinator.tv.key, key)
+
+    async def async_turn_off(self, **kwargs):
+        await self.press("off")

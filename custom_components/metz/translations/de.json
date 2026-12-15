@@ -1,0 +1,56 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Metz Classic verbinden",
+        "description": "Schalte den Fernseher ein und gib seine IPv4-Adresse ein.",
+        "data": {
+          "host": "IPv4-Adresse",
+          "mac": "LAN-MAC-Adresse für Wake-on-LAN"
+        }
+      }
+    },
+    "error": {
+      "invalid_ip": "Ungültige IPv4-Adresse.",
+      "cannot_connect": "Keine gültige Antwort vom Metz-Fernseher.",
+      "invalid_mac": "Ungültige MAC-Adresse."
+    },
+    "abort": {
+      "already_configured": "Diese Adresse ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "button": {
+      "wake": {
+        "name": "Einschalten (Wake-on-LAN)"
+      },
+      "function_9": {
+        "name": "Bildformat"
+      },
+      "function_11": {
+        "name": "Sleep-Timer"
+      },
+      "function_22": {
+        "name": "Bildschirm aus"
+      },
+      "function_28": {
+        "name": "Toneinstellungen"
+      },
+      "function_31": {
+        "name": "Equalizer"
+      },
+      "function_39": {
+        "name": "Bildeinstellungen"
+      },
+      "function_43": {
+        "name": "Lautsprechermenü"
+      },
+      "function_44": {
+        "name": "Demo-Menü"
+      },
+      "function_exit": {
+        "name": "Bildschirm ein (Exit)"
+      }
+    }
+  }
+}

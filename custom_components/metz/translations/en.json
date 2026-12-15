@@ -1,0 +1,56 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Metz Classic",
+        "description": "Turn on the TV and enter its IPv4 address.",
+        "data": {
+          "host": "IPv4 address",
+          "mac": "Ethernet MAC address for Wake-on-LAN"
+        }
+      }
+    },
+    "error": {
+      "invalid_ip": "Invalid IPv4 address.",
+      "cannot_connect": "No valid response from the Metz TV.",
+      "invalid_mac": "Invalid MAC address."
+    },
+    "abort": {
+      "already_configured": "This address is already configured."
+    }
+  },
+  "entity": {
+    "button": {
+      "wake": {
+        "name": "Power on (Wake-on-LAN)"
+      },
+      "function_9": {
+        "name": "Picture format"
+      },
+      "function_11": {
+        "name": "Sleep timer"
+      },
+      "function_22": {
+        "name": "Screen off"
+      },
+      "function_28": {
+        "name": "Sound settings"
+      },
+      "function_31": {
+        "name": "Equalizer"
+      },
+      "function_39": {
+        "name": "Picture settings"
+      },
+      "function_43": {
+        "name": "Speaker menu"
+      },
+      "function_44": {
+        "name": "Demo menu"
+      },
+      "function_exit": {
+        "name": "Screen on (Exit)"
+      }
+    }
+  }
+}

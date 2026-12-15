@@ -1,0 +1,108 @@
+"""Metz Classic RCRService. Protocol reference: solaris256/metz-desktop-remote."""
+import argparse
+from dataclasses import dataclass
+from http.client import HTTPConnection, HTTPException
+from ipaddress import IPv4Address
+from xml.etree import ElementTree as ET
+
+SERVICE = "urn:metz.de:service:RCRService:1"
+PATH = "/services/rcr/control/RCRService"
+KEYS = {
+    **{str(i): i + 1 for i in range(10)},
+    "off": 51, "power": 11, "home": 48, "menu": 38, "epg": 37,
+    "up": 23, "down": 24, "left": 25, "right": 26, "ok": 39,
+    "back": 33, "exit": 40, "vol_up": 27, "vol_down": 28, "mute": 35,
+    "ch_up": 46, "ch_down": 47, "play": 43, "pause": 34, "stop": 44,
+    "red": 22, "green": 21, "yellow": 19, "blue": 18, "av": 49,
+}
+
+
+class MetzError(Exception):
+    """Transport or protocol error."""
+
+
+@dataclass
+class Status:
+    sources: dict[int, str]
+    active: int | None
+    power: int | None
+
+    @property
+    def is_on(self) -> bool | None:
+        """Only 0 has been observed on the powered-on Topas 65TY91."""
+        return True if self.power == 0 else None
+
+
+def parse_status(fields):
+    items = fields.get("DeviceList", "").rstrip(";").split(";")
+    if items == [""]:
+        items = []
+    try:
+        if "DeviceList" not in fields or len(items) % 2:
+            raise ValueError
+        sources = {}
+        for raw, name in zip(items[::2], items[1::2]):
+            number = int(raw, 16 if raw.lower().startswith("0x") else 10)
+            sources[number] = name.strip() or str(number)
+        return Status(sources, *(
+            int(fields[key]) if fields.get(key) else None
+            for key in ("ActiveDevice", "PowerState")
+        ))
+    except ValueError as exc:
+        raise MetzError("Unexpected GetDeviceList response") from exc
+
+
+class Client:
+    """Blocking HTTP calls. Run in the HA executor."""
+
+    def __init__(self, host):
+        self.host = str(IPv4Address(host))
+
+    def call(self, action, **args):
+        params = "".join(f"<{key}>{int(value)}</{key}>" for key, value in args.items())
+        data = (
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+            's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+            f'<s:Body><u:{action} xmlns:u="{SERVICE}">{params}</u:{action}>'
+            '</s:Body></s:Envelope>'
+        ).encode()
+        conn = HTTPConnection(self.host, 49200, timeout=4)
+        try:
+            conn.request("POST", PATH, data, {
+                "SOAPAction": f'"{SERVICE}#{action}"',
+                "Content-Type": 'text/xml; charset="utf-8"', "Connection": "close",
+            })
+            response = conn.getresponse()
+            if response.status != 200:
+                raise MetzError(f"HTTP {response.status}")
+            root = ET.fromstring(response.read(262144))
+            result = root.find(f".//{{{SERVICE}}}{action}Response")
+            if result is None:
+                raise MetzError(f"Missing {action}Response")
+            return {e.tag.split("}")[-1]: (e.text or "").strip() for e in result}
+        except (OSError, HTTPException, ET.ParseError) as exc:
+            raise MetzError(str(exc)) from exc
+        finally:
+            conn.close()
+
+    def status(self):
+        return parse_status(self.call("GetDeviceList"))
+
+    def key(self, name):
+        self.call("SendKeyCode", KeyCode=KEYS[name], DestinationDevice=0, ButtonHold=0)
+
+    def select(self, number):
+        self.call("SendKeyCode", KeyCode=255, DestinationDevice=number, ButtonHold=0)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Metz TV – nur Status abrufen")
+    parser.add_argument("ip", type=IPv4Address)
+    options = parser.parse_args()
+    try:
+        fields = Client(options.ip).call("GetDeviceList")
+        print(fields)
+        print(parse_status(fields))
+    except MetzError as error:
+        parser.exit(1, f"Metz: {error}\n")

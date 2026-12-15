@@ -1,0 +1,145 @@
+"""Local Metz Classic integration."""
+import asyncio
+from datetime import timedelta
+import logging
+from time import monotonic
+from functools import partial
+
+from homeassistant.const import Platform
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .client import Client, MetzError, Status
+from .mecari import execute
+from .power import Shutdown, ping
+from .wol import wake
+
+DOMAIN = "metz"
+PLATFORMS = [Platform.MEDIA_PLAYER, Platform.REMOTE, Platform.BUTTON]
+
+
+class Coordinator(DataUpdateCoordinator):
+    def __init__(self, hass, entry):
+        super().__init__(hass, logging.getLogger(__name__), name=DOMAIN,
+                         config_entry=entry, update_interval=timedelta(seconds=15))
+        self.tv = Client(entry.data["host"])
+        self.lock = asyncio.Lock()
+
+        self.mac = entry.data.get("mac")
+        self.phase = "unknown"
+        self.shutdown = None
+        self.started = None
+        self.failures = 0
+
+    def transition(self, phase):
+        self.phase = phase
+        self.update_interval = timedelta(seconds=1 if phase.startswith("turning") else 15)
+
+    async def _wake(self):
+        await self.hass.async_add_executor_job(wake, self.mac)
+        self.started = monotonic()
+        self.transition("turning_on")
+
+    async def turn_on(self):
+        if not self.mac:
+            raise HomeAssistantError("Wake-on-LAN requires a configured MAC address")
+        async with self.lock:
+            if self.shutdown:
+                self.shutdown.pending = True
+                return
+            if self.started is not None or self.phase == "on":
+                return
+            try:
+                await self._wake()
+            except OSError as exc:
+                raise HomeAssistantError(str(exc)) from exc
+            self.async_set_updated_data(Status({}, None, None))
+
+    async def special(self, number):
+        await self.command(partial(execute, self.tv.host), number)
+
+    async def command(self, method, value):
+        async with self.lock:
+            try:
+                await self.hass.async_add_executor_job(method, value)
+            except (MetzError, OSError) as exc:
+                raise HomeAssistantError(str(exc)) from exc
+            if method == self.tv.key and value in ("off", "power"):
+                self.started = None
+                self.failures = 0
+                self.shutdown = Shutdown(monotonic())
+                self.transition("turning_off")
+                self.async_set_updated_data(Status({}, None, None))
+
+    async def _async_update_data(self):
+        async with self.lock:
+            empty = Status({}, None, None)
+            if self.shutdown:
+                check = self.shutdown
+                reachable = await ping(self.tv.host)
+                now = monotonic()
+                if check.ready(now, reachable):
+                    if reachable is None:
+                        try:
+                            status = await self.hass.async_add_executor_job(self.tv.status)
+                        except MetzError as exc:
+                            if not isinstance(exc.__cause__, OSError):
+                                raise UpdateFailed(str(exc)) from exc
+                        else:
+                            self.shutdown = None
+                            self.transition("on" if status.is_on else "unknown")
+                            return status
+                    self.shutdown = None
+                    self.transition("off")
+                    if check.pending:
+                        try:
+                            await self._wake()
+                        except OSError as exc:
+                            raise UpdateFailed(str(exc)) from exc
+                    return empty
+                if now - check.started < 60:
+                    return empty
+                self.shutdown = None
+                self.transition("unknown")
+                if check.pending:
+                    logging.getLogger(__name__).warning(
+                        "Shutdown timed out, skipping pending Wake-on-LAN"
+                    )
+            if self.started is not None and monotonic() - self.started < 20:
+                return empty
+            try:
+                status = await self.hass.async_add_executor_job(self.tv.status)
+            except MetzError as exc:
+                if self.started is not None:
+                    if monotonic() - self.started < 60:
+                        return empty
+                    self.started = None
+                    self.transition("unknown")
+                    raise UpdateFailed("Wake-on-LAN timed out") from exc
+                if not isinstance(exc.__cause__, OSError):
+                    self.transition("unknown")
+                    raise UpdateFailed(str(exc)) from exc
+                self.failures += 1
+                if self.phase != "off":
+                    self.transition("off" if self.failures >= 3 else "unknown")
+                return empty
+            self.started = None
+            self.failures = 0
+            self.transition("on" if status.is_on else "unknown")
+            return status
+
+
+async def async_setup_entry(hass, entry):
+    coordinator = Coordinator(hass, entry)
+    if entry.data.get("mac"):
+        # A configured TV may be asleep when Home Assistant restarts.
+        await coordinator.async_refresh()
+    else:
+        await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
