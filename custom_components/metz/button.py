@@ -5,8 +5,12 @@ from .entity import MetzEntity
 from .mecari import KNOWN
 
 
+KEY_ACTIONS = ("mute", "ch_up", "ch_down", "vol_up", "vol_down")
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
-    actions = [*KNOWN, "exit"]
+    actions = ["screen" if number == 22 else number for number in KNOWN]
+    actions.extend(KEY_ACTIONS)
     if entry.data.get("mac"):
         actions.append("wake")
     async_add_entities([MetzButton(entry.runtime_data, action) for action in actions])
@@ -28,7 +32,9 @@ class MetzButton(MetzEntity, ButtonEntity):
     async def async_press(self):
         if self.action == "wake":
             await self.coordinator.turn_on()
-        elif self.action == "exit":
-            await self.press("exit")
+        elif self.action in KEY_ACTIONS:
+            await self.press(self.action)
+        elif self.action == "screen":
+            await self.coordinator.screen.press(self.coordinator.special, self.press)
         else:
             await self.coordinator.special(self.action)

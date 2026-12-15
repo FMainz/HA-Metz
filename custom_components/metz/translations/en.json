@@ -6,7 +6,10 @@
         "description": "Turn on the TV and enter its IPv4 address.",
         "data": {
           "host": "IPv4 address",
-          "mac": "Ethernet MAC address for Wake-on-LAN"
+          "mac": "Ethernet MAC address"
+        },
+        "data_description": {
+          "mac": "Only needed to turn on the TV from Home Assistant. Find the MAC address under **TV menu → Network → Connection → Network parameters**.\n\nEnable **Wake On LAN** on the TV under **Home → Menu → Network → Local devices → Wake On LAN devices**."
         }
       }
     },
@@ -22,16 +25,13 @@
   "entity": {
     "button": {
       "wake": {
-        "name": "Power on (Wake-on-LAN)"
+        "name": "Power on"
       },
       "function_9": {
         "name": "Picture format"
       },
       "function_11": {
         "name": "Sleep timer"
-      },
-      "function_22": {
-        "name": "Screen off"
       },
       "function_28": {
         "name": "Sound settings"
@@ -48,8 +48,28 @@
       "function_44": {
         "name": "Demo menu"
       },
-      "function_exit": {
-        "name": "Screen on (Exit)"
+      "function_screen": {
+        "name": "Screen on/off"
+      },
+      "function_mute": {
+        "name": "Toggle mute"
+      },
+      "function_ch_up": {
+        "name": "Next channel"
+      },
+      "function_ch_down": {
+        "name": "Previous channel"
+      },
+      "function_vol_up": {
+        "name": "Volume up"
+      },
+      "function_vol_down": {
+        "name": "Volume down"
+      }
+    },
+    "select": {
+      "input_source": {
+        "name": "Input source"
       }
     }
   }

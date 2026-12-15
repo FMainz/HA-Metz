@@ -13,9 +13,10 @@ from .client import Client, MetzError, Status
 from .mecari import execute
 from .power import Shutdown, ping
 from .wol import wake
+from .screen import ScreenToggle
 
 DOMAIN = "metz"
-PLATFORMS = [Platform.MEDIA_PLAYER, Platform.REMOTE, Platform.BUTTON]
+PLATFORMS = [Platform.MEDIA_PLAYER, Platform.REMOTE, Platform.BUTTON, Platform.SELECT]
 
 
 class Coordinator(DataUpdateCoordinator):
@@ -24,6 +25,7 @@ class Coordinator(DataUpdateCoordinator):
                          config_entry=entry, update_interval=timedelta(seconds=15))
         self.tv = Client(entry.data["host"])
         self.lock = asyncio.Lock()
+        self.screen = ScreenToggle()
 
         self.mac = entry.data.get("mac")
         self.phase = "unknown"
@@ -32,6 +34,8 @@ class Coordinator(DataUpdateCoordinator):
         self.failures = 0
 
     def transition(self, phase):
+        if phase in ("off", "turning_off", "turning_on") and phase != self.phase:
+            self.screen.reset()
         self.phase = phase
         self.update_interval = timedelta(seconds=1 if phase.startswith("turning") else 15)
 

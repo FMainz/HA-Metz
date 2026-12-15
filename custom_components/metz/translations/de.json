@@ -6,7 +6,10 @@
         "description": "Schalte den Fernseher ein und gib seine IPv4-Adresse ein.",
         "data": {
           "host": "IPv4-Adresse",
-          "mac": "LAN-MAC-Adresse für Wake-on-LAN"
+          "mac": "MAC-Adresse des LAN-Anschlusses"
+        },
+        "data_description": {
+          "mac": "Nur nötig, wenn du den Fernseher über Home Assistant einschalten möchtest. Du findest die MAC-Adresse unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**.\n\nAktiviere dafür am Fernseher **Wake On LAN** unter **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**."
         }
       }
     },
@@ -22,16 +25,13 @@
   "entity": {
     "button": {
       "wake": {
-        "name": "Einschalten (Wake-on-LAN)"
+        "name": "Einschalten"
       },
       "function_9": {
         "name": "Bildformat"
       },
       "function_11": {
         "name": "Sleep-Timer"
-      },
-      "function_22": {
-        "name": "Bildschirm aus"
       },
       "function_28": {
         "name": "Toneinstellungen"
@@ -48,8 +48,28 @@
       "function_44": {
         "name": "Demo-Menü"
       },
-      "function_exit": {
-        "name": "Bildschirm ein (Exit)"
+      "function_screen": {
+        "name": "Bildschirm ein/aus"
+      },
+      "function_mute": {
+        "name": "Ton ein/aus"
+      },
+      "function_ch_up": {
+        "name": "Nächster Sender"
+      },
+      "function_ch_down": {
+        "name": "Vorheriger Sender"
+      },
+      "function_vol_up": {
+        "name": "Lauter"
+      },
+      "function_vol_down": {
+        "name": "Leiser"
+      }
+    },
+    "select": {
+      "input_source": {
+        "name": "Eingangsquelle"
       }
     }
   }

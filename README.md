@@ -33,9 +33,17 @@ Die Integration liest den Status alle 15 Sekunden. PowerState 0 bedeutet am Topa
 
 Das Attribut `power_phase` zeigt on, off, unknown, turning_on oder turning_off. Während der Übergänge ist der Hauptzustand unbekannt. Nach einem Ausschaltbefehl aus HA wartet die Integration auf zehn Sekunden durchgehende Ping-Stille. Jede Antwort setzt die Wartezeit zurück. Fehlt ein nutzbares Linux-ping, erfolgt nach 30 Sekunden eine SOAP-Gegenprobe. Ein währenddessen angeforderter Start wird vorgemerkt. Bleibt der TV 60 Sekunden erreichbar, verfällt der Wunsch. Nach WoL beginnt die SOAP-Prüfung nach 20 Sekunden und läuft bis etwa 60 Sekunden nach Versand. Eine laufende Abfrage kann diese Frist verlängern.
 
+### Direkte Bedienung
+
+Die Auswahlliste „Eingangsquelle“ und der Media Player verwenden dieselben vom Fernseher gemeldeten Quellen und zeigen die aktive Quelle an. Die Namen der HDMI- und Cinch-Eingänge kommen direkt vom Gerät. Die Liste ist bei ausgeschaltetem Fernseher nicht verfügbar.
+
+Die Buttons „Nächster Sender“, „Vorheriger Sender“, „Lauter“, „Leiser“ und „Ton ein/aus“ senden einzelne Fernbedienungstasten. Für den Senderwechsel am internen Tuner zuerst „Metz-TV“ wählen. „Ton ein/aus“ schaltet die Stummschaltung um. Der aktuelle Tonzustand wird nicht zurückgemeldet.
+
 ### Sonderfunktionen
 
-Die Buttons rufen Bildformat (9), Sleep-Timer (11), Bildschirm aus (22), Toneinstellungen (28), Equalizer (31), Bildeinstellungen (39), Lautsprechermenü (43) und Demo-Menü (44) auf. Vor jedem Aufruf prüft die Integration die vom TV gemeldeten IDs auf TCP-Port 1938. Die Zuordnungen wurden am Topas geprüft. Menüaufrufe bestätigen keine Einstellungsänderung. „Bildschirm ein“ sendet Exit, was auch ein offenes Menü schließen kann.
+Die Buttons rufen Bildformat (9), Sleep-Timer (11), Bildschirm ein/aus, Toneinstellungen (28), Equalizer (31), Bildeinstellungen (39), Lautsprechermenü (43) und Demo-Menü (44) auf. Vor jedem Aufruf prüft die Integration die vom TV gemeldeten IDs auf TCP-Port 1938. Die Zuordnungen wurden am Topas geprüft. Menüaufrufe bestätigen keine Einstellungsänderung.
+
+„Bildschirm ein/aus“ sendet abwechselnd Funktion 22 und die Zurück-Taste. Der erste Druck nach dem Laden der Integration oder einem erkannten Neustart des Fernsehers schaltet das Bild aus. Zwischen zwei Befehlen liegt mindestens eine Sekunde. Während der Wartezeit wird nur ein weiterer Tastendruck vorgemerkt. Der Fernseher meldet den Bildschirmzustand nicht zurück. Wurde das Bild anderweitig aktiviert, kann der nächste Druck ein Menü schließen. In diesem Fall erneut drücken.
 
 Für remote.send_command die tatsächliche Entitäts-ID der Fernbedienung einsetzen.
 
@@ -68,7 +76,7 @@ python3 tools/metz_test.py 192.0.2.1 --mac 02:00:00:00:00:01
 
 Der Start sendet keine Befehle. Mit `status` die Quellen anzeigen, mit `quelle 16` beispielsweise HDMI 1 wählen und mit `quelle 0` zum Tuner zurückkehren. Der Befehl `funktionen` liest über TCP 1938 die Funktions-IDs aus, ohne eine Sonderfunktion auszulösen. Weitere Eingaben zeigt `?`, mit `q` endet der Test.
 
-Mit `funktion 9` lässt sich das Bildformat-Menü testen. Nur die bekannten IDs 9, 11, 22, 28, 31, 39, 43 und 44 sind freigegeben, sofern der Fernseher sie aktuell meldet. 
+Mit `funktion 9` lässt sich das Bildformat-Menü testen. Nur die bekannten IDs 9, 11, 22, 28, 31, 39, 43 und 44 sind freigegeben, sofern der Fernseher sie aktuell meldet.
 
 Für eine Startmessung den Fernseher vollständig in den Standby wechseln lassen. Dann einmal `boot` eingeben. Dieser Befehl sendet selbst ein Magic Packet und misst parallel die Zeit bis zur ersten Ping-Antwort (Linux ping) und bis zum ersten gültigen SOAP-Status. Die Zeitstempel entsprechen dem Format von ping -D. Die Messung fragt etwa einmal pro Sekunde ab und wartet bis zu 90 Sekunden je Dienst zuzüglich laufender Abfragen. Sie erfasst die beobachtete Erreichbarkeit, nicht den Zeitpunkt des ersten Bildes.
 
