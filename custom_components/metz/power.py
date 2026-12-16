@@ -29,6 +29,8 @@ class Shutdown:
         self.pending = False
 
     def ready(self, now, reachable):
+        # The Topas can briefly respond again during shutdown. Each reply restarts
+        # the 10-second silence window before we consider sending WoL.
         if reachable:
             self.silent_since = None
             return False

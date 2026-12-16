@@ -92,6 +92,36 @@
       },
       "function_tv_power": {
         "name": "TV on/off"
+      },
+      "function_22": {
+        "name": "Screen off"
+      },
+      "function_screen_on": {
+        "name": "Screen on"
+      },
+      "function_43": {
+        "name": "Speaker menu"
+      },
+      "function_44": {
+        "name": "Demo menu"
+      },
+      "function_functions": {
+        "name": "Query special functions"
+      },
+      "function_wake": {
+        "name": "Power on"
+      },
+      "function_blue": {
+        "name": "Blue button"
+      },
+      "function_yellow": {
+        "name": "Yellow button"
+      },
+      "function_green": {
+        "name": "Green button"
+      },
+      "function_red": {
+        "name": "Red button"
       }
     },
     "select": {

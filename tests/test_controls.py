@@ -40,6 +40,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
                                          PLAYING="playing", ON="on", OFF="off"))
         with patch.dict(sys.modules, {
             "test_metz.client": module.client, "homeassistant.components.remote": fake,
+            "homeassistant.const": types.SimpleNamespace(EntityCategory=types.SimpleNamespace(DIAGNOSTIC="diagnostic")),
             "test_metz": module, "test_metz.mecari": module.mecari,
             "homeassistant.helpers.update_coordinator": fake,
             "homeassistant.exceptions": fake, "homeassistant.components.select": fake,
@@ -70,7 +71,8 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.c.turn_on = AsyncMock()
         entry = Mock(runtime_data=self.c, data={"mac": "02:00:00:00:00:01"})
         await self.button.async_setup_entry(None, entry, buttons.extend)
-        self.assertFalse({"wake", "off"} & {b.action for b in buttons})
+        self.assertEqual({b.action for b in buttons if not b._attr_entity_registry_enabled_default},
+                         {"red", "green", "yellow", "blue", 43, 44, 22, "screen_on", "functions", "wake", "off"})
         button = next(b for b in buttons if b.action == "tv_power")
         await button.async_press()
         self.c.command.assert_awaited_once_with(self.c.tv.key, "off")
@@ -92,14 +94,25 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.c.async_request_refresh.assert_awaited_once()
         self.c.command.assert_not_awaited()
 
-    async def test_function_query_is_console_only(self):
+    async def test_optional_controls_without_mac(self):
         buttons = []
         await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
-        actions = {button.action for button in buttons}
-        self.assertNotIn("functions", actions)
-        self.assertTrue({"status", "screen", 9, 11, 28, 31, 39, "mute"} <= actions)
-        self.assertNotIn(43, actions)
-        self.assertNotIn(44, actions)
+        indexed = {b.action: b for b in buttons}
+        self.assertFalse({"tv_power", "wake"} & indexed.keys())
+        self.assertTrue(indexed["off"]._attr_entity_registry_enabled_default)
+        self.assertEqual({b.action for b in buttons if not b._attr_entity_registry_enabled_default},
+                         {"red", "green", "yellow", "blue", 43, 44, 22, "screen_on", "functions"})
+        self.c.special = AsyncMock()
+        for i in (43, 44):
+            await indexed[i].async_press()
+            self.c.special.assert_awaited_with(i)
+        query = indexed["functions"]
+        self.assertEqual(query._attr_entity_category, "diagnostic")
+        self.c.command.return_value = [1, 43, 44]
+        query.async_write_ha_state = Mock()
+        await query.async_press()
+        self.assertEqual(query.extra_state_attributes["unknown_ids"], [1])
+        self.assertEqual(query.extra_state_attributes["function_count"], 3)
 
     async def test_input(self):
         self.assertEqual(self.source.current_option, "Metz-TV")
@@ -156,3 +169,21 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
 
     def test_remote_disabled_by_default(self):
         self.assertIs(self.remote.MetzRemote._attr_entity_registry_enabled_default, False)
+
+    def test_mute_icon_tracks_player(self):
+        button = self.button.MetzButton(self.c, "mute")
+        player = self.player.MetzPlayer(self.c)
+        for muted, icon in ((None, "mdi:volume-high"), (True, "mdi:volume-off"),
+                            (False, "mdi:volume-high")):
+            self.c.muted = muted
+            self.assertIs(player.is_volume_muted, muted)
+            self.assertEqual(button.icon, icon)
+
+    async def test_color_keys(self):
+        buttons = []
+        await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
+        for key in ("red", "green", "yellow", "blue"):
+            button = next(b for b in buttons if b.action == key)
+            self.assertFalse(button._attr_entity_registry_enabled_default)
+            await button.async_press()
+            self.c.command.assert_awaited_with(self.c.tv.key, key)

@@ -26,7 +26,7 @@
         "default": "mdi:volume-minus"
       },
       "function_mute": {
-        "default": "mdi:volume-mute"
+        "default": "mdi:volume-high"
       },
       "function_menu": {
         "default": "mdi:menu"
@@ -69,6 +69,36 @@
       },
       "function_back": {
         "default": "mdi:arrow-u-left-top"
+      },
+      "function_22": {
+        "default": "mdi:monitor-off"
+      },
+      "function_screen_on": {
+        "default": "mdi:monitor"
+      },
+      "function_43": {
+        "default": "mdi:speaker"
+      },
+      "function_44": {
+        "default": "mdi:presentation-play"
+      },
+      "function_functions": {
+        "default": "mdi:information-outline"
+      },
+      "function_wake": {
+        "default": "mdi:power"
+      },
+      "function_blue": {
+        "default": "mdi:circle"
+      },
+      "function_yellow": {
+        "default": "mdi:circle"
+      },
+      "function_green": {
+        "default": "mdi:circle"
+      },
+      "function_red": {
+        "default": "mdi:circle"
       }
     },
     "number": {

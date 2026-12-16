@@ -1,68 +1,140 @@
 # HA-Metz
 
-Experimentelle lokale Home-Assistant-Integration für Metz Classic. Testgerät ist ein Topas 65TY91. Die Rückmeldungen des Geräts und der Betrieb unter Home Assistant müssen noch geprüft werden.
+HA-Metz ist eine experimentelle Integration zur lokalen Steuerung von Metz-Classic-Fernsehern über Home Assistant. Als Protokollreferenz diente [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Integration wurde mit einem Metz Topas 65TY91 mit der Firmware V2.33A getestet.
+
+Über den Media Player kannst du den Fernseher ein- und ausschalten, die Eingangsquelle auswählen, die Lautstärke verändern, den Ton stummschalten und zwischen den Sendern wechseln.
+
+Zum Einschalten über Wake-on-LAN muss die MAC-Adresse des LAN-Anschlusses hinterlegt sein.
+
+*Nerdwissen: Wake-on-LAN funktioniert nur, wenn UDP-Broadcasts auf Port 9 den Fernseher erreichen.*
+
+Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
+
+| Entität | Funktion | Standard |
+| --- | --- | --- |
+| Ausschalten | Versetzt den Fernseher in den Standby. | Ohne MAC-Adresse aktiviert, sonst deaktiviert |
+| Bildeinstellungen | Öffnet das Menü für Helligkeit, Bildprofil und weitere Bildeinstellungen. | Aktiviert |
+| Bildformat | Öffnet die Auswahl für das Bildformat, etwa Automatik, Vollbild oder 4:3. | Aktiviert |
+| Bildschirm aus | Schaltet nur das Bild aus. Der Ton läuft weiter. | Deaktiviert |
+| Bildschirm ein | Aktiviert das Bild mit der Exit-Taste. Diese kann auch ein geöffnetes Menü schließen. | Deaktiviert |
+| Bildschirm ein/aus | Schaltet das Bild aus und wieder ein. Der Ton läuft weiter. | Aktiviert |
+| Demo-Menü | Öffnet die Auswahl „Ja“ oder „Nein“ für den Demomodus. | Deaktiviert |
+| Eingangsquelle | Zeigt die aktive Quelle an und wechselt zwischen Metz-TV und den verfügbaren externen Eingängen. | Aktiviert |
+| Einschalten | Schaltet den Fernseher per Wake-on-LAN ein. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Deaktiviert |
+| Equalizer | Öffnet den Equalizer zur Einstellung der einzelnen Frequenzbänder. | Aktiviert |
+| Farbtaste Blau | Ruft die im aktuellen Menü blau markierte Funktion auf. | Deaktiviert |
+| Farbtaste Gelb | Ruft die im aktuellen Menü gelb markierte Funktion auf. | Deaktiviert |
+| Farbtaste Grün | Ruft die im aktuellen Menü grün markierte Funktion auf. | Deaktiviert |
+| Farbtaste Rot | Ruft die im aktuellen Menü rot markierte Funktion auf. | Deaktiviert |
+| Fernseher ein/aus | Schaltet den Fernseher ein oder versetzt ihn in den Standby. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Aktiviert |
+| Fernsteuerung | Sendet einzelne Tasten oder Tastenfolgen aus Automatisierungen und Skripten. | Deaktiviert |
+| Lauter | Erhöht die Lautstärke um eine Stufe. | Aktiviert |
+| Lautsprechermenü | Öffnet die Auswahl „Ein“ oder „Aus“ für die Lautsprecher. | Deaktiviert |
+| Leiser | Verringert die Lautstärke um eine Stufe. | Aktiviert |
+| Menü | Öffnet das Fernsehmenü. | Aktiviert |
+| Menü verlassen | Schließt das Menü. | Aktiviert |
+| Mute | Schaltet den Ton stumm oder wieder ein. | Aktiviert |
+| Nach links | Bewegt die Auswahl nach links. | Aktiviert |
+| Nach oben | Bewegt die Auswahl nach oben. | Aktiviert |
+| Nach rechts | Bewegt die Auswahl nach rechts. | Aktiviert |
+| Nach unten | Bewegt die Auswahl nach unten. | Aktiviert |
+| Nächster Sender | Wechselt bei „Metz-TV“ zum nächsten Sender. | Aktiviert |
+| OK | Bestätigt die aktuelle Auswahl. | Aktiviert |
+| Programmspeicherplatz | Wählt bei „Metz-TV“ einen Sender über seine Nummer (1–9999). | Aktiviert |
+| Programmübersicht (EPG) | Öffnet die elektronische Programmzeitschrift auf dem Fernseher. | Aktiviert |
+| Sleep-Timer | Öffnet das Menü für die automatische Abschaltung. | Aktiviert |
+| Sonderfunktionen abfragen | Zeigt unter „Diagnose“ die Anzahl und IDs der unterstützten Funktionen als Attribute an. | Deaktiviert |
+| Status aktualisieren | Fragt den Betriebszustand, die verfügbaren Eingänge und die aktive Quelle erneut ab. | Aktiviert |
+| Toneinstellungen | Öffnet das Menü für Sprachverständlichkeit, Tonmodus, Tonspur und weitere Toneinstellungen. | Aktiviert |
+| Vorheriger Sender | Wechselt bei „Metz-TV“ zum vorherigen Sender. | Aktiviert |
+| Zurück | Geht im Menü eine Ebene zurück. | Aktiviert |
+
+Die Spalte „Standard“ gilt bei der ersten Einrichtung. Bereits gespeicherte Einstellungen bleiben bei einem Update erhalten. Um eine optionale Entität zu aktivieren, öffne **Einstellungen → Geräte & Dienste → Entitäten**, filtere nach deaktivierten Entitäten und wähle die gewünschte Entität deines Fernsehers aus. Aktiviere sie in den Entitätseinstellungen.
 
 ## Installation über den Home Assistant Marketplace
 
 [![HA-Metz im Marketplace oder HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=FMainz&repository=HA-Metz&category=integration)
 
 1. Öffne den Link und wähle deine Home-Assistant-Instanz. Ab Home Assistant 2026.11 öffnet sich der Marketplace, bei älteren Versionen das installierte HACS.
-2. Verbinde bei Bedarf GitHub und bestätige das Hinzufügen von `FMainz/HA-Metz` als Integration. Alternativ im Marketplace über „Über Link hinzufügen“ die Adresse `https://github.com/FMainz/HA-Metz` eintragen.
+2. Verbinde bei Bedarf GitHub und bestätige das Hinzufügen von `FMainz/HA-Metz` als Integration. Alternativ kannst du im Marketplace die Option „Über Link hinzufügen“ auswählen und die Adresse https://github.com/FMainz/HA-Metz eingeben.
 3. Installiere HA-Metz und starte Home Assistant neu.
 4. Schalte den Fernseher ein und wähle unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** den Eintrag **Metz Classic**. Gib die IPv4-Adresse und für Wake-on-LAN die MAC-Adresse des LAN-Anschlusses ein.
-
-## Verbindung prüfen
-
-Bei eingeschaltetem TV im Projektordner ausführen und die Beispieladresse ersetzen.
-
-```bash
-python3 custom_components/metz/client.py 192.0.2.1
-```
-
-Der Aufruf sendet ausschließlich GetDeviceList über HTTP an TCP-Port 49200. Die Ausgabe enthält möglicherweise selbst vergebene Quellennamen. Nur im vertrauenswürdigen Heimnetz verwenden.
+> [!Note]
+> Die MAC-Adresse findest du unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**.
+>
+> Zum Einschalten über Home Assistant muss Wake-on-LAN am Fernseher aktiviert sein. Die Einstellung findest du unter **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**.
 
 ## Manuelle Installation (Alternative)
 
-Den Ordner custom_components/metz einschließlich translations nach /config/custom_components/metz kopieren. Home Assistant neu starten und unter Einstellungen → Geräte & Dienste → Integration hinzufügen nach Metz Classic suchen. Eine feste IPv4-Adresse oder DHCP-Reservierung verwenden.
+Kopiere den vollständigen Ordner `custom_components/metz` einschließlich aller Unterordner nach `/config/custom_components/metz`. Starte Home Assistant anschließend neu und suche unter Einstellungen → Geräte & Dienste → Integration hinzufügen nach Metz Classic.
 
-Der Media Player bietet Quellenwahl, Lautstärkeschritte und Ausschalten. Mit optionaler LAN-MAC-Adresse können Media Player, Fernsteuerung und ein eigener Button den Fernseher über Wake-on-LAN einschalten. Dazu müssen UDP-Broadcasts auf Port 9 den TV erreichen.
+Verwende möglichst eine feste IPv4-Adresse oder eine DHCP-Reservierung.
 
-### Betriebszustand
+## Direkte Bedienung
 
-Die Integration liest den Status alle 15 Sekunden. PowerState 0 bedeutet am Topas 65TY91 eingeschaltet. Das Attribut `power_state_raw` enthält den Rohwert. Nach drei aufeinanderfolgenden Verbindungsfehlern nimmt die Integration Standby an. Auch ein Netzwerkausfall kann so als ausgeschaltet erscheinen.
+„Fernseher ein/aus“ schaltet den Fernseher, abhängig vom erkannten Betriebszustand, ein oder versetzt ihn in den Standby.
 
-Das Attribut `power_phase` zeigt on, off, unknown, turning_on oder turning_off. Während der Übergänge ist der Hauptzustand unbekannt. Nach einem Ausschaltbefehl aus HA wartet die Integration auf zehn Sekunden durchgehende Ping-Stille. Jede Antwort setzt die Wartezeit zurück. Fehlt ein nutzbares Linux-ping, erfolgt nach 30 Sekunden eine SOAP-Gegenprobe. Ein währenddessen angeforderter Start wird vorgemerkt. Bleibt der TV 60 Sekunden erreichbar, verfällt der Wunsch. Nach WoL beginnt die SOAP-Prüfung nach 20 Sekunden und läuft bis etwa 60 Sekunden nach Versand. Eine laufende Abfrage kann diese Frist verlängern.
+Die Auswahlliste „Eingangsquelle“ und der Media Player zeigen die aktuell ausgewählte Eingangsquelle an.
 
-### Direkte Bedienung
+Für den Senderwechsel über den internen Tuner muss vorher „Metz-TV“ als Eingangsquelle ausgewählt sein.
 
-„Fernseher ein/aus“ schaltet bei gemeldetem Betrieb in den Standby. Bei ausgeschaltetem oder unbekanntem Zustand sendet der Button ein Wake-on-LAN-Paket. Während des Herunterfahrens merkt er den Einschaltwunsch vor, während des Hochfahrens ist er gesperrt. Bestehende Automationen mit den bisherigen Einzeltasten bitte auf die gezielten Aktionen `media_player.turn_on` und `media_player.turn_off` umstellen.
+## Sonderfunktionen
 
-Die Auswahlliste „Eingangsquelle“ und der Media Player verwenden dieselben vom Fernseher gemeldeten Quellen und zeigen die aktive Quelle an. Die Namen der HDMI- und Cinch-Eingänge kommen direkt vom Gerät. Die Liste ist bei ausgeschaltetem Fernseher nicht verfügbar.
+Die optionale Diagnose „Sonderfunktionen abfragen“ liest die verfügbaren Funktionen aus. Unter **Entwicklerwerkzeuge → Zustände** findest du beim Button die Anzahl (`function_count`), alle IDs (`function_ids`) und die noch unbekannten IDs (`unknown_ids`).
 
-Die Buttons „Nächster Sender“, „Vorheriger Sender“, „Lauter“, „Leiser“ und „Mute“ senden einzelne Fernbedienungstasten. Für den Senderwechsel am internen Tuner zuerst „Metz-TV“ wählen. „Mute“ schaltet die Stummschaltung um. Der aktuelle Tonzustand wird nicht zurückgemeldet.
+Die nachfolgende Tabelle enthält die vom getesteten Metz Topas 65TY91 gemeldeten Sonderfunktionen. Da bislang keine vollständige Protokolldokumentation vorliegt, konnten noch nicht alle Funktionen identifiziert werden. Je nach Gerätemodell und Firmwareversion können die verfügbaren Funktionen abweichen.
 
-| Testprogramm | Bedienung in Home Assistant |
-| --- | --- |
-| `epg` | Programmübersicht (EPG) am Fernseher öffnen. Sendungsdaten werden dabei nicht in Home Assistant eingelesen. |
-| `menu`, `up`, `down`, `left`, `right`, `ok` | Menü, vier Richtungstasten und OK |
-| `back`, `exit` | Zurück und Menü verlassen |
-| `aus`, `ein` | Mit LAN-MAC-Adresse „Fernseher ein/aus“, sonst „Ausschalten“ |
-| `status` | „Status aktualisieren“ fragt auch die Quellen ab. Das Ergebnis erscheint im Media Player und in der Eingangsquelle. |
-| `?`, `q` | Hilfe und Ende gelten nur für das Terminalprogramm. |
+| Funktionsnummer | Funktionsbeschreibung |
+| ---: | --- |
+| 1 | unbekannt |
+| 2 | unbekannt |
+| 3 | unbekannt |
+| 4 | unbekannt |
+| 5 | unbekannt |
+| 6 | unbekannt |
+| 8 | unbekannt |
+| 9 | Öffnet das Menü für das Bildformat. |
+| 10 | unbekannt |
+| 11 | Öffnet den Sleep-Timer. |
+| 12 | unbekannt |
+| 13 | unbekannt |
+| 14 | unbekannt |
+| 15 | unbekannt |
+| 16 | unbekannt |
+| 17 | unbekannt |
+| 18 | unbekannt |
+| 19 | unbekannt |
+| 20 | unbekannt |
+| 22 | Schaltet das Bild aus. Der Ton läuft weiter. |
+| 24 | unbekannt |
+| 25 | unbekannt |
+| 26 | unbekannt |
+| 27 | unbekannt |
+| 28 | Öffnet die Toneinstellungen. |
+| 30 | unbekannt |
+| 31 | Öffnet den 7-Band-Equalizer. |
+| 32 | unbekannt |
+| 33 | unbekannt |
+| 37 | unbekannt |
+| 38 | unbekannt |
+| 39 | Öffnet die Bildeinstellungen. |
+| 40 | unbekannt |
+| 41 | unbekannt |
+| 42 | unbekannt |
+| 43 | Öffnet das Lautsprechermenü (Ein/Aus). |
+| 44 | Öffnet das Demo-Menü (Ja/Nein). |
+| 45 | unbekannt |
+| 46 | unbekannt |
 
-### Sonderfunktionen
+## Fernsteuerung
 
-Die Buttons rufen Bildformat (9), Sleep-Timer (11), Bildschirm ein/aus, Toneinstellungen (28), Equalizer (31) und Bildeinstellungen (39) auf. Vor jedem Aufruf prüft die Integration die vom TV gemeldeten IDs auf TCP-Port 1938. Die Zuordnungen wurden am Topas geprüft. Menüaufrufe bestätigen keine Einstellungsänderung.
+Die Entität „Fernsteuerung“ ist standardmäßig deaktiviert. Sie richtet sich insbesondere an Anwender, die komplexere Automatisierungen oder Befehlssequenzen erstellen möchten.
 
-„Bildschirm ein/aus“ sendet abwechselnd Funktion 22 und die Zurück-Taste. Der erste Druck nach dem Laden der Integration oder einem erkannten Neustart des Fernsehers schaltet das Bild aus. Zwischen zwei Befehlen liegt mindestens eine Sekunde. Während der Wartezeit wird nur ein weiterer Tastendruck vorgemerkt. Der Fernseher meldet den Bildschirmzustand nicht zurück. Wurde das Bild anderweitig aktiviert, kann der nächste Druck ein Menü schließen. In diesem Fall erneut drücken.
-
-### Fernsteuerung
-
-Die Entität „Fernsteuerung“ ist bei der ersten Einrichtung standardmäßig deaktiviert. Wenn du Befehlssequenzen nutzen möchtest, öffne **Einstellungen → Geräte & Dienste → Entitäten** und suche nach „Fernsteuerung“. Wähle die Entität deines Metz-Fernsehers aus und aktiviere sie in den Entitätseinstellungen. Bei einem Update bleibt die bisherige Einstellung erhalten.
+Zum Aktivieren öffne **Einstellungen → Geräte & Dienste → Entitäten** und suche nach „Fernsteuerung“. Wähle die Entität deines Metz-Fernsehers aus und aktiviere sie in den Entitätseinstellungen.
 
 Mit dem Schalter „Fernsteuerung“ schaltest du den Fernseher ein und aus. Über dieselbe Entität kannst du in Automatisierungen und Skripten mit `remote.send_command` einzelne Tasten oder ganze Befehlssequenzen senden.
 
-Das Beispiel öffnet das Menü, geht zweimal nach unten und bestätigt mit OK. Zwischen den Tastendrücken liegt jeweils eine halbe Sekunde. Welcher Menüpunkt ausgewählt wird, hängt von der Ausgangsposition ab.
+Das folgende Beispiel öffnet das Menü, navigiert zwei Einträge nach unten und bestätigt die Auswahl mit OK. Zwischen den einzelnen Tastendrücken liegt jeweils eine halbe Sekunde. Welcher Menüpunkt ausgewählt wird, hängt von der Ausgangsposition ab.
 
 Ersetze `remote.metz_classic_remote` durch die Entitäts-ID deiner Fernsteuerung. Du findest sie auf der Geräteseite des Fernsehers in den Einstellungen der Entität.
 
@@ -79,30 +151,19 @@ data:
   delay_secs: 0.5
 ```
 
-Die verfügbaren [Tastennamen](custom_components/metz/client.py) stehen unter `KEYS`. Die Tasten `mute` und `power` schalten jeweils um. Zum gezielten Ausschalten verwende `off`. Gedrückthalten wird noch nicht unterstützt.
+Für `remote.send_command` stehen folgende Tastennamen zur Verfügung.
 
-## Entwicklung
+- **Ein- und Ausschalten** – `power`, `off`
+- **Menüs und Eingangsquelle** – `home`, `menu`, `epg`, `av`
+- **Navigation** – `up`, `down`, `left`, `right`, `ok`, `back`, `exit`
+- **Lautstärke und Stummschaltung** – `vol_up`, `vol_down`, `mute`
+- **Senderwechsel** – `ch_up`, `ch_down`
+- **Zifferntasten** – `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`
+- **Wiedergabe** – `play`, `pause`, `stop`
+- **Farbtasten** – `red`, `green`, `yellow`, `blue`
 
-Protokollreferenz ist [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Komponenten verwenden RCRService über SOAP und mecari über TCP. Die Tests simulieren HTTP-Antworten und benötigen weder Fernseher noch Home Assistant.
-
-```bash
-python3 -m unittest discover -s tests
-```
-
-## Interaktiver Gerätetest
-
-Mit den eigenen LAN-Adressen starten. Ohne das optionale Argument --mac entfällt das Einschalten per Wake-on-LAN.
-
-```bash
-python3 tools/metz_test.py 192.0.2.1 --mac 02:00:00:00:00:01
-```
-
-Der Start sendet keine Befehle. Mit `status` die Quellen anzeigen, mit `quelle 16` beispielsweise HDMI 1 wählen und mit `quelle 0` zum Tuner zurückkehren. Der Befehl `funktionen` liest über TCP 1938 die Funktions-IDs aus, ohne eine Sonderfunktion auszulösen. Weitere Eingaben zeigt `?`, mit `q` endet der Test.
-
-Mit `funktion 9` lässt sich das Bildformat-Menü testen. Nur die bekannten IDs 9, 11, 22, 28, 31, 39, 43 und 44 sind freigegeben, sofern der Fernseher sie aktuell meldet.
-
-Für eine Startmessung den Fernseher vollständig in den Standby wechseln lassen. Dann einmal `boot` eingeben. Dieser Befehl sendet selbst ein Magic Packet und misst parallel die Zeit bis zur ersten Ping-Antwort (Linux ping) und bis zum ersten gültigen SOAP-Status. Die Zeitstempel entsprechen dem Format von ping -D. Die Messung fragt etwa einmal pro Sekunde ab und wartet bis zu 90 Sekunden je Dienst zuzüglich laufender Abfragen. Sie erfasst die beobachtete Erreichbarkeit, nicht den Zeitpunkt des ersten Bildes.
+Die Tasten `mute` und `power` schalten jeweils um. Zum gezielten Ausschalten verwende `off`. Gedrückthalten wird noch nicht unterstützt.
 
 ## Lizenz
 
-HA-Metz steht unter der [MIT-Lizenz](LICENSE). Copyright © 2026 Frank Mainz. Für übernommene Bestandteile von metz-desktop-remote gilt zusätzlich der [ursprüngliche MIT-Lizenzhinweis](https://github.com/solaris256/metz-desktop-remote/blob/main/LICENSE).
+HA-Metz steht unter der [MIT-Lizenz](LICENSE). Copyright © 2026 Frank Mainz. Für übernommene Bestandteile von [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote) gilt ebenfalls die MIT-Lizenz.

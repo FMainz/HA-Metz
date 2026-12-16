@@ -92,6 +92,36 @@
       },
       "function_tv_power": {
         "name": "Fernseher ein/aus"
+      },
+      "function_22": {
+        "name": "Bildschirm aus"
+      },
+      "function_screen_on": {
+        "name": "Bildschirm ein"
+      },
+      "function_43": {
+        "name": "Lautsprechermenü"
+      },
+      "function_44": {
+        "name": "Demo-Menü"
+      },
+      "function_functions": {
+        "name": "Sonderfunktionen abfragen"
+      },
+      "function_wake": {
+        "name": "Einschalten"
+      },
+      "function_blue": {
+        "name": "Farbtaste Blau"
+      },
+      "function_yellow": {
+        "name": "Farbtaste Gelb"
+      },
+      "function_green": {
+        "name": "Farbtaste Grün"
+      },
+      "function_red": {
+        "name": "Farbtaste Rot"
       }
     },
     "select": {

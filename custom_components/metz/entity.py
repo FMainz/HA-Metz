@@ -18,6 +18,9 @@ class MetzEntity(CoordinatorEntity):
     @property
     def extra_state_attributes(self):
         data = self.coordinator.data
+        # Keep the raw SOAP PowerState (0 means on for the Topas 65TY91) separate
+        # from power_phase (on, off, unknown, turning_on or turning_off). The player
+        # and remote report an unknown state during both transitions.
         return {"power_state_raw": data.power if data else None,
                 "power_phase": self.coordinator.phase}
 

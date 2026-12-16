@@ -1,3 +1,6 @@
+# Die Tests simulieren HTTP-Antworten und benötigen weder Fernseher noch Home Assistant.
+# Alle Tests im Projektverzeichnis ausführen: python3 -m unittest discover -s tests
+
 import sys
 import unittest
 from pathlib import Path

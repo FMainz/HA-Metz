@@ -77,6 +77,15 @@ def boot(tv, mac):
         soap.result()
 
 
+# Entsprechungen der Testbefehle in Home Assistant
+# epg                    Öffnet die Programmübersicht am TV. HA liest keine Sendungsdaten ein.
+# menu                   Öffnet das Menü.
+# up/down/left/right     Navigieren im Menü, ok bestätigt die Auswahl.
+# back / exit            Zurück / Menü verlassen.
+# aus / ein              Mit LAN-MAC-Adresse „Fernseher ein/aus“, sonst nur „Ausschalten“.
+# status                 „Status aktualisieren“ fragt auch die Quellen ab. Die Ergebnisse
+#                        erscheinen im Media Player und in der Auswahl „Eingangsquelle“.
+# ? / q                  Hilfe und Beenden sind nur im Terminal verfügbar.
 def command(tv, mac, line):
     cmd = line.lower().split()
     if not cmd:
@@ -110,6 +119,14 @@ def command(tv, mac, line):
         print("Unbekannte Eingabe. Hilfe mit ?")
 
 
+# Im Projektverzeichnis mit den LAN-Adressen des Fernsehers starten, z. B.:
+# python3 tools/metz_test.py 192.0.2.1 --mac 02:00:00:00:00:01
+# Ohne --mac entfällt Wake-on-LAN. Der Start selbst sendet keine Befehle.
+# Mit „status“ die Quellen prüfen. Beim Topas wählt „quelle 16“ HDMI 1
+# und „quelle 0“ wechselt zurück zum internen Tuner.
+# „funktionen“ liest die IDs über TCP-Port 1938 aus, ohne sie auszuführen.
+# „funktion 9“ öffnet das Bildformat-Menü. Freigegeben sind nur die IDs
+# 9, 11, 22, 28, 31, 39, 43 und 44, sofern der TV sie aktuell meldet.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ip", type=IPv4Address)

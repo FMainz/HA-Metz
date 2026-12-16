@@ -9,6 +9,7 @@ from homeassistant.const import Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+# Status und Fernbedienung nutzen RCRService über SOAP, Sonderfunktionen mecari über TCP.
 from .client import Client, MetzError, Status
 from .mecari import execute
 from .power import Shutdown, ping
@@ -39,6 +40,7 @@ class Coordinator(DataUpdateCoordinator):
             self.screen.reset()
             self.muted = None
         self.phase = phase
+        # Poll every 15 seconds in normal operation and every second during transitions.
         self.update_interval = timedelta(seconds=1 if phase.startswith("turning") else 15)
 
     async def _wake(self):
@@ -51,6 +53,7 @@ class Coordinator(DataUpdateCoordinator):
             raise HomeAssistantError("Wake-on-LAN requires a configured MAC address")
         async with self.lock:
             if self.shutdown:
+                # The Topas ignores WoL during shutdown. Queue one wake request until standby.
                 self.shutdown.pending = True
                 return
             if self.started is not None or self.phase == "on":
@@ -88,7 +91,8 @@ class Coordinator(DataUpdateCoordinator):
         async with self.lock:
             if target is not None and target == self.muted:
                 return
-            # There is no discrete mute or readback. Assume audio on at startup.
+            # The mute key toggles sound. The TV does not report its mute state,
+            # so assume sound is on until the first successful toggle.
             if self.muted is None and target is False:
                 return
             try:
@@ -122,6 +126,7 @@ class Coordinator(DataUpdateCoordinator):
                 reachable = await ping(self.tv.host)
                 now = monotonic()
                 if check.ready(now, reachable):
+                    # Without a usable ping command, check SOAP after the 30-second fallback delay.
                     if reachable is None:
                         try:
                             status = await self.hass.async_add_executor_job(self.tv.status)
@@ -140,6 +145,7 @@ class Coordinator(DataUpdateCoordinator):
                         except OSError as exc:
                             raise UpdateFailed(str(exc)) from exc
                     return empty
+                # If shutdown remains unconfirmed after 60 seconds, discard the queued wake request.
                 if now - check.started < 60:
                     return empty
                 self.shutdown = None
@@ -148,12 +154,14 @@ class Coordinator(DataUpdateCoordinator):
                     logging.getLogger(__name__).warning(
                         "Shutdown timed out, skipping pending Wake-on-LAN"
                     )
+            # Wait 20 seconds after WoL before polling SOAP. The Topas took about 28 seconds to reply.
             if self.started is not None and monotonic() - self.started < 20:
                 return empty
             try:
                 status = await self.hass.async_add_executor_job(self.tv.status)
             except MetzError as exc:
                 if self.started is not None:
+                    # The 60-second deadline is checked after each failed SOAP call, so a call can overrun it.
                     if monotonic() - self.started < 60:
                         return empty
                     self.started = None
@@ -162,6 +170,8 @@ class Coordinator(DataUpdateCoordinator):
                 if not isinstance(exc.__cause__, OSError):
                     self.transition("unknown")
                     raise UpdateFailed(str(exc)) from exc
+                # Infer standby after three connection failures since the last successful poll.
+                # A network outage can look identical to standby.
                 self.failures += 1
                 if self.phase != "off":
                     self.transition("off" if self.failures >= 3 else "unknown")

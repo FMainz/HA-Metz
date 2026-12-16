@@ -21,7 +21,7 @@ def frame(stream):
     return read(size)
 
 
-# Zuordnungen aus solaris256/metz-desktop-remote, am Gerät noch zu prüfen.
+# Zuordnungen aus solaris256/metz-desktop-remote, am Topas 65TY91 geprüft.
 KNOWN = {
     9: "Bildformat", 11: "Sleep-Timer", 22: "Bildschirm aus",
     28: "Toneinstellungen", 31: "Equalizer", 39: "Bildeinstellungen",
@@ -48,6 +48,8 @@ def functions(host):
 def execute(host, number):
     if number not in KNOWN:
         raise MetzError("Unbekannte Funktions-ID gesperrt.")
+    # Vor jedem Aufruf die vom TV über TCP-Port 1938 gemeldeten IDs prüfen.
     if number not in functions(host):
         raise MetzError("Diese Funktion wird vom TV nicht gemeldet.")
+    # Bei Menüaufrufen bestätigt die Antwort keine Änderung der Einstellung.
     mecari(host, 0x006C, struct.pack(">I", number))

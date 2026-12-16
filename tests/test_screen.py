@@ -40,3 +40,11 @@ class ScreenTest(unittest.IsolatedAsyncioTestCase):
         send.assert_awaited_once_with(22)
         await toggle.press(send, send)
         send.assert_awaited_with(22)
+
+    async def test_explicit_controls_update_toggle(self):
+        toggle = ScreenToggle()
+        send = AsyncMock()
+        for restore, expected in [(False, 22), (None, "back"), (True, "exit"), (None, 22)]:
+            toggle._next_send = 0
+            await toggle.press(send, send, restore=restore)
+            send.assert_awaited_with(expected)
