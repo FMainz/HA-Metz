@@ -9,12 +9,11 @@ SERVICE = "urn:metz.de:service:RCRService:1"
 PATH = "/services/rcr/control/RCRService"
 KEYS = {
     **{str(i): i + 1 for i in range(10)},
-    "0": 1, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10,
     "f1": 12, "f2": 13, "f3": 14,
     "off": 51, "power": 11, "home": 48, "menu": 38, "epg": 37, "text": 36,
     "up": 23, "down": 24, "left": 25, "right": 26, "ok": 39,
-    "help": 29, "pip": 30, "back": 33, "exit": 40, "vol_up": 27, "vol_down": 28, "mute": 35,
-    "ch_up": 46, "ch_down": 47, "record": 45, "stop": 44, "play": 43, "forward": 42, "pause": 34, 
+    "vol_up": 27, "vol_down": 28, "help": 29, "pip": 30, "back": 33, "exit": 40, "mute": 35,
+    "ch_down": 47, "ch_up": 46, "record": 45, "stop": 44, "play": 43, "forward": 42, "rewind": 41, "pause": 34, 
     "red": 22, "green": 21, "portal": 20, "yellow": 19, "blue": 18, "av": 49,
 }
 
