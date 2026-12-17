@@ -5,5 +5,4 @@
 __pycache__/
 *.pyc
 
-/ChatGPT-Bild *.webp
 /dist/
