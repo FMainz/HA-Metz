@@ -1,21 +1,37 @@
 """Interaktive Einzeltests für Metz Classic, ohne Home Assistant."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 import subprocess
 import time
 from ipaddress import IPv4Address
 from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components/metz"))
 from client import Client, KEYS, MetzError
 import mecari as native
 from mecari import KNOWN, functions
 from wol import normalize_mac, wake
+if __package__:
+    from .metz_senderliste import parse as parse_stations
+else:
+    from metz_senderliste import parse as parse_stations
 
 HELP = """status       Quellen anzeigen (* = aktiv)
 quelle 16    Quelle anhand ihrer dezimalen ID wählen
 + / -        Lautstärke erhöhen / verringern
+lautstärke   Aktuelle Lautstärke in Prozent abfragen (auch: vol)
+voltest      Lautstärke nur lesen, Antwort nach ACK prüfen (bis 15 s)
+sender       Sender-ID des Hauptbilds abfragen (Diagnose, bis 15 s)
+senderliste  Senderliste vom TV als lokale .mst50-Datei exportieren
+timer        Vorhandene Timer nur auslesen
+epginfo      Jetzt und danach im Hauptbild abfragen, ohne Menü
+epginfo 61   EPG für Sender-ID 61 lesen, ohne umzuschalten
+epgdetail [ID]  Jetzt und danach mit Kurz- und Langbeschreibung lesen
+epgliste [ID] [Stunden]  Programm ab jetzt (Standard 6 Stunden, 1–24)
+lautstärke 10  Lautstärke auf 10 % setzen (0–100, auch: vol 10)
 mute         Stummschaltung umschalten
 p+ / p-      Sender wechseln
 ein / aus    Wake-on-LAN / Standby
@@ -79,6 +95,8 @@ def boot(tv, mac):
 
 # Entsprechungen der Testbefehle in Home Assistant
 # epg                    Öffnet die Programmübersicht am TV. HA liest keine Sendungsdaten ein.
+# record                 Topas 65TY91: Aufnahmedialog mit vorausgewähltem OK.
+#                        Abbruch mit exit oder right, right, ok auf „Abbrechen“.
 # menu                   Öffnet das Menü.
 # up/down/left/right     Navigieren im Menü, ok bestätigt die Auswahl.
 # back / exit            Zurück / Menü verlassen.
@@ -86,6 +104,75 @@ def boot(tv, mac):
 # status                 „Status aktualisieren“ fragt auch die Quellen ab. Die Ergebnisse
 #                        erscheinen im Media Player und in der Auswahl „Eingangsquelle“.
 # ? / q                  Hilfe und Beenden sind nur im Terminal verfügbar.
+STATION_DIR = Path(__file__).resolve().parents[1] / "Metz-Unterlagen" / "Senderlisten"
+
+
+def export_stations(host):
+    data = native.get_station_list(host, trace=print)
+    STATION_DIR.mkdir(parents=True, exist_ok=True)
+    prefix = time.strftime("Metz-%Y%m%d-%H%M%S-")
+    with NamedTemporaryFile(dir=STATION_DIR, prefix=prefix, suffix=".part") as tmp:
+        tmp.write(data)
+        tmp.flush()
+        path = Path(tmp.name).with_suffix(".mst50")
+        path.hardlink_to(tmp.name)
+    print(f"Senderliste gespeichert ({len(data)} Bytes): {path}")
+
+
+def show_station(station):
+    print(f"Sender-ID: {station}")
+    try:
+        latest = max(STATION_DIR.glob("*.mst50"), key=lambda p: p.stat().st_mtime, default=None)
+        if latest:
+            for kind, title, slot, uid, name in parse_stations(latest.read_bytes()):
+                if uid == station:
+                    print(f"{title} · Platz {slot} · {name} (lokaler Export)")
+                    break
+    except (OSError, ValueError) as exc:
+        print(f"Lokale Senderliste nicht lesbar: {exc}")
+
+
+def show_schedule(host, station, hours):
+    show_station(station)
+    start = int(time.time())
+    end = start + hours * 3600
+    events = native.get_epg_events(host, station, start, end, trace=print)
+    begin_window = datetime.fromtimestamp(start)
+    end_window = datetime.fromtimestamp(end)
+    print(f"{len(events)} Sendungen im Zeitfenster "
+          f"{begin_window:%d.%m. %H:%M} bis {end_window:%d.%m. %H:%M}")
+    for event in events:
+        begin = datetime.fromtimestamp(event.start_utc)
+        finish = datetime.fromtimestamp(event.end_utc)
+        subtitle = f" – {event.short}" if event.short and event.short != event.title else ""
+        marker = "▶" if event.start_utc <= start < event.end_utc else " "
+        print(f"{marker} {begin:%d.%m. %H:%M}–{finish:%H:%M}  {event.title}{subtitle}")
+
+
+def show_epg(host, station, *, details=False):
+    show_station(station)
+    info = native.get_now_next(host, station, trace=print)
+
+    def clock(timestamp):
+        return datetime.fromtimestamp(timestamp).strftime("%d.%m.%Y %H:%M")
+
+    start = info.start_utc
+    now = clock(start) if start else "Uhrzeit unbekannt"
+    # The TV supplies only the current start time and both durations.
+    following = (f"ca. {clock(start + info.minutes * 60)}"
+                 if start and info.minutes else "Uhrzeit unbekannt")
+    print(f"Jetzt    {now}  {info.title or '–'} ({info.minutes} min)")
+    print(f"Danach   {following}  {info.next_title or '–'} ({info.next_minutes} min)")
+    if details:
+        desc = native.get_epg_details(host, station, trace=print)
+        for label, short, long_text in (
+            ("Jetzt", desc.short, desc.long),
+            ("Danach", desc.next_short, desc.next_long),
+        ):
+            print(f"{label} · Kurzinfo: {short or '–'}")
+            print(f"{label} · Langinfo: {long_text or '–'}")
+
+
 def command(tv, mac, line):
     cmd = line.lower().split()
     if not cmd:
@@ -97,6 +184,48 @@ def command(tv, mac, line):
         print(f"PowerState={state.power}   ActiveDevice={state.active}")
         for number, name in state.sources.items():
             print("*" if number == state.active else " ", number, name)
+    elif cmd[0] == "epgliste":
+        if len(cmd) > 3 or not all(item.isdecimal() for item in cmd[1:]):
+            raise ValueError("Verwendung: epgliste [Sender-ID] [Stunden]")
+        hours = int(cmd[2]) if len(cmd) == 3 else 6
+        if not 1 <= hours <= 24:
+            raise ValueError("Bitte 1 bis 24 Stunden angeben.")
+        station = int(cmd[1]) if len(cmd) > 1 else native.get_station_id(tv.host)
+        show_schedule(tv.host, station, hours)
+    elif cmd[0] in ("epginfo", "epgdetail"):
+        if len(cmd) == 1:
+            station = native.get_station_id(tv.host)
+        elif len(cmd) == 2 and cmd[1].isdecimal():
+            station = int(cmd[1])
+        else:
+            raise ValueError(f"Verwendung: {cmd[0]} [Sender-ID]")
+        show_epg(tv.host, station, details=cmd[0] == "epgdetail")
+    elif cmd == ["timer"]:
+        timers = native.get_timers(tv.host, trace=print)
+        if not timers:
+            print("Keine Timer hinterlegt.")
+        for timer in timers:
+            start = datetime.fromtimestamp(timer.start)
+            end = datetime.fromtimestamp(timer.end)
+            print(f"Timer {timer.timer_id} · {start:%d.%m.%Y %H:%M} bis {end:%d.%m.%Y %H:%M}"
+                  f" · Programm {timer.program} · Event-ID {timer.event_id}")
+            print(f"  {timer.title or '–'}" + (f" – {timer.short}" if timer.short else ""))
+    elif cmd == ["senderliste"]:
+        export_stations(tv.host)
+    elif cmd == ["sender"]:
+        station = native.get_station_id(tv.host, trace=print)
+        print(f"Sender-ID im Hauptbild: {station} (0x{station:04X})")
+    elif cmd == ["voltest"]:
+        print(f"Lautstärke: {native.get_volume(tv.host, trace=print)} %")
+    elif cmd[0] in ("lautstärke", "lautstaerke", "vol"):
+        if len(cmd) == 1:
+            print(f"Lautstärke: {native.get_volume(tv.host)} %")
+        elif len(cmd) == 2 and cmd[1].isdecimal():
+            target = int(cmd[1])
+            actual = native.set_volume(tv.host, target)
+            print(f"Angefordert: {target} %, TV meldet: {actual} %")
+        else:
+            raise ValueError("Verwendung: vol oder vol <0–100>")
     elif cmd == ["funktionen"]:
         for number in functions(tv.host):
             print(f"{number:2}  {KNOWN.get(number, 'unbekannt (gesperrt)')}")
