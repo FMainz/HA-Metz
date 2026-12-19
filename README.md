@@ -61,7 +61,7 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Nächster Sender | Wechselt bei „Metz-TV“ zum nächsten Sender. | Aktiviert |
 | OK | Bestätigt die aktuelle Auswahl. | Aktiviert |
 | OLED-Klartextdisplay ein/aus | Schaltet die kleine OLED-Anzeige für Uhrzeit oder Sendernamen unterhalb des Bildschirms ein oder aus. Das Fernsehbild bleibt unverändert. | Aktiviert |
-| Programmspeicherplatz | Wählt bei „Metz-TV“ einen Sender über seine Nummer (1–9999). | Aktiviert |
+| Programmspeicherplatz | Zeigt den ermittelten Programmplatz und wählt bei „Metz-TV“ einen Sender über seine Nummer (1–9999). | Aktiviert |
 | Programmübersicht (EPG) | Öffnet die elektronische Programmzeitschrift auf dem Fernseher. | Aktiviert |
 | Sleep-Timer | Öffnet das Menü für die automatische Abschaltung. | Aktiviert |
 | Sonderfunktionen abfragen | Zeigt unter „Diagnose“ die Anzahl und IDs der unterstützten Funktionen als Attribute an. | Deaktiviert |
@@ -103,6 +103,23 @@ Verwende möglichst eine feste IPv4-Adresse oder eine DHCP-Reservierung.
 Die Auswahlliste „Eingangsquelle“ und der Media Player zeigen die aktuell ausgewählte Eingangsquelle an.
 
 Für den Senderwechsel über den internen Tuner muss vorher „Metz-TV“ als Eingangsquelle ausgewählt sein.
+
+## Sender und Programmvorschau
+
+Bei „Metz-TV“ zeigt der Media Player den Sender des Hauptbilds und, soweit verfügbar, den Titel der laufenden Sendung. Ohne Programminformationen dient der Sendername als Titel. Bei externen Eingängen und im Standby entfallen diese Angaben.
+
+Die Integration liest die Senderliste direkt vom Fernseher und hält sie für eine Stunde im Arbeitsspeicher. Ein manueller Export ist nicht erforderlich. Der Programmplatz bezieht sich auf die erste belegte TV- bzw. Radioliste. Bei Favoritenlisten kann die Nummer abweichen. Fehlt die Zuordnung, bleibt das Eingabefeld leer. Die Senderwahl über Ziffern bleibt möglich.
+
+Nach dem Umschalten kann es etwa 15 Sekunden dauern, bis die Anzeige folgt. Die EPG-Daten werden beim Senderwechsel, zum errechneten Sendungsende und ansonsten etwa einmal pro Minute abgefragt. Für erkannte Radiosender entfällt die EPG-Abfrage.
+
+Unter **Entwicklerwerkzeuge → Zustände** findest du beim Media Player je nach Verfügbarkeit folgende Attribute für Automationen.
+
+| Attribut | Bedeutung |
+| --- | --- |
+| `station_id`, `station_name` | Interne Sender-ID und Sendername |
+| `station_list`, `channel_number` | Referenzliste und Programmplatz |
+| `media_title`, `programme_start`, `programme_minutes` | Titel, Beginn in UTC und Dauer in Minuten |
+| `next_title`, `next_start_estimated`, `next_minutes` | Folgesendung, geschätzter Beginn in UTC und Dauer in Minuten |
 
 ## Sonderfunktionen
 

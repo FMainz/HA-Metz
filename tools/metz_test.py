@@ -14,10 +14,7 @@ from client import Client, KEYS, MetzError
 import mecari as native
 from mecari import FUNCTION_NAMES, UNCONFIRMED, functions
 from wol import normalize_mac, wake
-if __package__:
-    from .metz_senderliste import parse as parse_stations
-else:
-    from metz_senderliste import parse as parse_stations
+from stations import parse as parse_stations
 
 HELP = """status       Quellen anzeigen (* = aktiv)
 quelle 16    Quelle anhand ihrer dezimalen ID wählen

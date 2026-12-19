@@ -15,7 +15,11 @@ class ChannelNumber(MetzEntity, NumberEntity):
     _attr_native_min_value = 1
     _attr_native_max_value = 9999
     _attr_native_step = 1
-    _attr_native_value = None
+
+    @property
+    def native_value(self):
+        info = self.coordinator.programme
+        return info.slot if self.coordinator.tuner_active and info else None
 
     def __init__(self, coordinator):
         super().__init__(coordinator)

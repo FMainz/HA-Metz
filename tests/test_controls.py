@@ -168,6 +168,26 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             await self.source.async_select_option("HDMI")
         self.c.command.assert_not_called()
 
+    async def test_guide_entities(self):
+        module = load_module()
+        epg = module.mecari.NowNext("Nachrichten", 15, 1800000000, "Wetter", 5)
+        self.c.programme = module.guide.Programme(90, "Das Erste HD", 1, "TV Liste 1", epg)
+        self.c.tuner_active = True
+        field = self.number.ChannelNumber(self.c)
+        player = self.player.MetzPlayer(self.c)
+        self.assertEqual(field.native_value, 1)
+        self.assertEqual(player.media_channel, "Das Erste HD")
+        self.assertEqual(player.media_title, "Nachrichten")
+        attrs = player.extra_state_attributes
+        self.assertEqual(attrs["station_id"], 90)
+        self.assertEqual(attrs["next_title"], "Wetter")
+        self.assertEqual(attrs["next_start_estimated"], "2027-01-15T08:15:00+00:00")
+        self.c.tuner_active = False
+        self.assertIsNone(field.native_value)
+        self.assertIsNone(player.media_title)
+        self.assertIsNone(player.media_channel)
+        self.assertNotIn("station_id", player.extra_state_attributes)
+
     async def test_player_channels(self):
         player = self.player.MetzPlayer(self.c)
         self.c.tuner_active = True

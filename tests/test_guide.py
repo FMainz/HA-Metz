@@ -1,0 +1,117 @@
+"""Simulate programme updates without contacting a television."""
+import asyncio
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+from test_power import load_module
+
+
+class GuideTest(unittest.TestCase):
+    def setUp(self):
+        self.m = load_module()
+        self.guide = self.m.Guide("tv")
+        self.api = Mock()
+        self.api.get_station_id.return_value = 90
+        self.api.get_now_next.return_value = self.m.mecari.NowNext("A", 10, 1000, "B", 5)
+        self.rows = [
+            ("TV", "TV 1", 1, 90, "Erste"),
+            ("TV", "TV 1", 2, 61, "ZDF"),
+            ("TV", "Favoriten", 8, 90, "Erste"),
+            ("Radio", "Radio 1", 1, 289, "Radio"),
+        ]
+        self.clock = Mock(return_value=0)
+        self.wall = Mock(return_value=1580)
+        self.parse = Mock(return_value=self.rows)
+        self.enterContext(patch.multiple(self.m.guide, mecari=self.api, parse=self.parse,
+                                         monotonic=self.clock, time=self.wall))
+
+    def test_change_and_cache(self):
+        self.assertEqual(self.guide.read().slot, 1)
+        self.assertEqual(self.guide.read().epg.title, "A")
+        self.api.get_now_next.assert_called_once_with("tv", 90)
+        self.api.get_station_id.return_value = 61
+        self.api.get_now_next.return_value = self.m.mecari.NowNext("Z", 5, 1500, "", 0)
+        changed = self.guide.read()
+        self.assertEqual((changed.name, changed.slot, changed.epg.title), ("ZDF", 2, "Z"))
+        self.api.get_now_next.assert_called_with("tv", 61)
+        self.api.get_station_list.assert_called_once()
+        self.clock.return_value = 3601
+        self.guide.read()
+        self.assertEqual(self.api.get_station_list.call_count, 2)
+
+    def test_event_boundary(self):
+        self.guide.read()
+        self.clock.return_value = 21
+        self.wall.return_value = 1601
+        self.assertIsNone(self.guide.read().epg)
+        self.assertEqual(self.api.get_now_next.call_count, 2)
+
+    def test_radio_and_missing_epg(self):
+        self.api.get_station_id.return_value = 289
+        self.assertEqual(self.guide.read().name, "Radio")
+        self.api.get_now_next.assert_not_called()
+        self.api.get_station_id.return_value = 90
+        self.api.get_now_next.side_effect = self.m.MetzError("no EPG")
+        result = self.guide.read()
+        self.assertEqual(result.slot, 1)
+        self.assertIsNone(result.epg)
+        self.api.get_station_id.side_effect = TimeoutError()
+        self.assertIsNone(self.guide.read())
+
+    def test_list_failure_and_retry(self):
+        self.parse.side_effect = ValueError()
+        self.assertEqual(self.guide.read().epg.title, "A")
+        self.assertIsNone(self.guide.read().slot)
+        self.api.get_station_list.assert_called_once()
+        self.parse.side_effect = None
+        self.clock.return_value = 301
+        self.assertEqual(self.guide.read().slot, 1)
+
+    def test_parser_rejects_truncation(self):
+        with self.assertRaises(ValueError):
+            self.m.stations.parse(bytes.fromhex("0005 0100 0000"))
+
+
+class BackgroundTest(unittest.IsolatedAsyncioTestCase):
+    async def test_delayed_response_does_not_block_control_or_replace_hdmi(self):
+        m = load_module()
+        entry = Mock(data={"host": "192.0.2.1"})
+        entry.async_create_background_task.side_effect = (
+            lambda hass, coro, name: asyncio.create_task(coro)
+        )
+        hass = Mock()
+        c = m.Coordinator(hass, entry)
+        c.async_update_listeners = Mock()
+        c.tv = Mock()
+        c.tv.status.return_value = m.Status({}, 0, 0)
+        pending = asyncio.Future()
+
+        async def execute(fn, *args):
+            if fn == c.guide.read:
+                return await pending
+            return fn(*args)
+
+        hass.async_add_executor_job = AsyncMock(side_effect=execute)
+        c.data = await c._async_update_data()
+        await asyncio.sleep(0)
+        await asyncio.wait_for(c.command(c.tv.key, "vol_up"), 1)
+        c.data = await c._async_update_data()
+        entry.async_create_background_task.assert_called_once()
+        c.tv.status.return_value = m.Status({}, 16, 0)
+        c.data = await c._async_update_data()
+        pending.set_result(m.guide.Programme(90, "Erste", 1, "TV", None))
+        await c._guide_task
+        self.assertIsNone(c.programme)
+        c.async_update_listeners.assert_not_called()
+
+        # Returning to the tuner publishes a fresh result and notifies entities.
+        c.tv.status.return_value = m.Status({}, 0, 0)
+        pending = asyncio.Future()
+        c.data = await c._async_update_data()
+        expected = m.guide.Programme(61, "ZDF", 2, "TV", None)
+        pending.set_result(expected)
+        await c._guide_task
+        self.assertEqual(c.programme, expected)
+        c.async_update_listeners.assert_called_once()
+        c.transition("off")
+        self.assertIsNone(c.programme)

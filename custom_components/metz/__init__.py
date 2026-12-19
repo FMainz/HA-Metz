@@ -12,6 +12,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 # Status und Fernbedienung nutzen RCRService über SOAP, Sonderfunktionen mecari über TCP.
 from .client import Client, MetzError, Status
 from .mecari import execute
+from .guide import Guide
 from .power import Shutdown, ping
 from .wol import wake
 from .screen import ScreenToggle
@@ -25,6 +26,11 @@ class Coordinator(DataUpdateCoordinator):
         super().__init__(hass, logging.getLogger(__name__), name=DOMAIN,
                          config_entry=entry, update_interval=timedelta(seconds=15))
         self.tv = Client(entry.data["host"])
+        self._entry = entry
+        self.guide = Guide(self.tv.host)
+        self.programme = None
+        self._guide_task = None
+        self._generation = 0
         self.lock = asyncio.Lock()
         self.screen = ScreenToggle()
         self.muted = None
@@ -39,6 +45,8 @@ class Coordinator(DataUpdateCoordinator):
         if phase in ("off", "turning_off", "turning_on") and phase != self.phase:
             self.screen.reset()
             self.muted = None
+        if phase != "on":
+            self._clear_programme()
         self.phase = phase
         # Poll every 15 seconds in normal operation and every second during transitions.
         self.update_interval = timedelta(seconds=1 if phase.startswith("turning") else 15)
@@ -118,7 +126,28 @@ class Coordinator(DataUpdateCoordinator):
                 self.async_set_updated_data(Status({}, None, None))
             return result
 
+    def _clear_programme(self):
+        self._generation += 1
+        self.programme = None
+
+    async def _read_programme(self, generation):
+        # No SOAP lock while the optional TCP service is busy or unavailable.
+        result = await self.hass.async_add_executor_job(self.guide.read)
+        if generation == self._generation and self.tuner_active and result != self.programme:
+            self.programme = result
+            self.async_update_listeners()
+
     async def _async_update_data(self):
+        status = await self._poll_status()
+        if self.phase == "on" and status.active != 0:
+            self._clear_programme()
+        elif self.phase == "on" and (self._guide_task is None or self._guide_task.done()):
+            self._guide_task = self._entry.async_create_background_task(
+                self.hass, self._read_programme(self._generation), "Metz programme guide"
+            )
+        return status
+
+    async def _poll_status(self):
         async with self.lock:
             empty = Status({}, None, None)
             if self.shutdown:

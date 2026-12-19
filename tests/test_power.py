@@ -37,6 +37,10 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         hass = Mock()
         hass.async_add_executor_job = AsyncMock(side_effect=lambda fn,*args: fn(*args))
         self.c = self.m.Coordinator(hass, Mock(data={"host":"192.0.2.1","mac":"02:00:00:00:00:01"}))
+        # Power tests have no live TV. Close the background coroutine here.
+        self.c._entry.async_create_background_task.side_effect = (
+            lambda hass, coro, name: coro.close()
+        )
         self.c.tv = Mock()
         self.c.tv.status.return_value = self.m.Status({}, 0, 0)
 

@@ -16,6 +16,29 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
     _attr_device_class = MediaPlayerDeviceClass.TV
 
     @property
+    def _programme(self):
+        return self.coordinator.programme if self.coordinator.tuner_active else None
+
+    @property
+    def media_channel(self):
+        info = self._programme
+        return info.name if info else None
+
+    @property
+    def media_title(self):
+        info = self._programme
+        if not info:
+            return None
+        return (info.epg.title if info.epg else None) or info.name
+
+    @property
+    def extra_state_attributes(self):
+        attrs = super().extra_state_attributes
+        if info := self._programme:
+            attrs.update(info.attributes())
+        return attrs
+
+    @property
     def supported_features(self):
         features = Feature.SELECT_SOURCE | Feature.VOLUME_STEP | Feature.VOLUME_MUTE | Feature.TURN_OFF
         if self.coordinator.mac:
