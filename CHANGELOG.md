@@ -1,5 +1,24 @@
 # Versionsverlauf
 
+## 0.1.0-beta.2 – 19. Dezember 2026
+
+### Neu in Home Assistant
+
+- 22 neue Tasten für Medien, Aufnahmeplanung, TV und Radio, Untertitel, AV-Anschlüsse und weitere Gerätemenüs. Zehn davon sind standardmäßig aktiviert. Die README nennt die Belegung für jede Taste.
+- „Statusanzeige ein/aus“ blendet die Anzeige am Gehäuse ein oder aus. Das Fernsehbild bleibt unverändert.
+- Die Fernsteuerung unterstützt jetzt auch `f1`, `f2`, `f3`, `portal`, `help`, `pip`, `text`, `rewind`, `forward` und `record`.
+- Die Diagnose unterscheidet bekannte Funktionen von unbekannten IDs. Unbekannte Funktionen bleiben gesperrt.
+
+### Hinweise zum Testen
+
+Die vier optionalen CEC-Tasten setzen ein eingeschaltetes HDMI-Gerät voraus. Beim getesteten Chromeplayer öffneten sich der Startbildschirm und die Schnelleinstellungen. Medien- und Kontextmenü zeigten keine sichtbare Wirkung.
+
+Bitte prüfe nach dem Update die neuen Tasten sowie den Wechsel zwischen TV, Radio und HDMI. Gib bei Rückmeldungen Modell und Firmwareversion an. Referenzgerät ist der Metz Topas 65TY91 mit Firmware V2.33A.
+
+### Nur in der Testkonsole
+
+Die Konsole bietet jetzt einen Befehlsverlauf, Senderwahl per ID, Senderlistenexport, EPG- und Timerabfragen. Die experimentellen Lautstärkebefehle lieferten am Referenzgerät keine verwertbare Antwort.
+
 ## 0.1.0-beta.1 – 16. Dezember 2026
 
 Erste Beta für Home Assistant. Als Referenzgerät dient der Metz Topas 65TY91 mit Firmware V2.33A.

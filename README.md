@@ -18,7 +18,7 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Automatische Ausschaltzeit | Öffnet die Einstellungen für Ausschaltzeit und Wiederholung. | Deaktiviert |
 | Automatische Einschaltzeit | Öffnet die Einstellungen für Einschaltzeit und Wiederholung. | Deaktiviert |
 | AV-Anschlüsse | Öffnet die Auswahl der HDMI- und Cinch-Anschlüsse. | Aktiviert |
-| Bedienungsanleitung | Öffnet die Anleitung wie die Taste `help`. | Aktiviert |
+| Bedienungsanleitung | Öffnet die Anleitung wie die Taste `help`. Zurück oder Exit schließt sie auch auf Unterseiten. | Aktiviert |
 | Bildeinstellungen | Öffnet das Menü für Helligkeit, Bildprofil und weitere Bildeinstellungen. | Aktiviert |
 | Bildformat | Öffnet die Auswahl für das Bildformat, etwa Automatik, Vollbild oder 4:3. | Aktiviert |
 | Bildschirm aus | Schaltet nur das Bild aus. Der Ton läuft weiter. | Deaktiviert |
