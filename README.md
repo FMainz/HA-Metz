@@ -1,5 +1,7 @@
 # HA-Metz
 
+[![Paketdownloads](https://img.shields.io/github/downloads/FMainz/HA-Metz/total?style=flat-square&color=red&label=Paketdownloads)](https://github.com/FMainz/HA-Metz/releases)
+
 HA-Metz ist eine experimentelle Integration zur lokalen Steuerung von Metz-Classic-Fernsehern über Home Assistant. Als Protokollreferenz diente [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Integration wurde mit einem Metz Topas 65TY91 mit der Firmware V2.33A getestet.
 
 Über den Media Player kannst du den Fernseher ein- und ausschalten, die Eingangsquelle auswählen, die Lautstärke verändern, den Ton stummschalten und zwischen den Sendern wechseln.
@@ -87,6 +89,8 @@ Die Spalte „Standard“ gilt bei der ersten Einrichtung. Bereits gespeicherte 
 > Zum Einschalten über Home Assistant muss Wake-on-LAN am Fernseher aktiviert sein. Die Einstellung findest du unter **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**.
 
 ## Manuelle Installation (Alternative)
+
+Entpacke alternativ zur Installation über den Marketplace die Datei `ha-metz.zip` aus dem gewünschten [Release](https://github.com/FMainz/HA-Metz/releases) direkt nach `/config/custom_components/metz/`. Bei Verwendung des Quellcodes gilt folgende Anleitung.
 
 Kopiere den vollständigen Ordner `custom_components/metz` einschließlich aller Unterordner nach `/config/custom_components/metz`. Starte Home Assistant anschließend neu und suche unter Einstellungen → Geräte & Dienste → Integration hinzufügen nach Metz Classic.
 
