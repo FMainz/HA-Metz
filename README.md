@@ -12,13 +12,25 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 
 | Entität | Funktion | Standard |
 | --- | --- | --- |
+| Aufnahme-Archiv | Öffnet das Archiv der gespeicherten Aufnahmen. | Aktiviert |
+| Aufnahmetimer | Öffnet die Aufnahmeplanung. | Aktiviert |
 | Ausschalten | Versetzt den Fernseher in den Standby. | Ohne MAC-Adresse aktiviert, sonst deaktiviert |
+| Automatische Ausschaltzeit | Öffnet die Einstellungen für Ausschaltzeit und Wiederholung. | Deaktiviert |
+| Automatische Einschaltzeit | Öffnet die Einstellungen für Einschaltzeit und Wiederholung. | Deaktiviert |
+| AV-Anschlüsse | Öffnet die Auswahl der HDMI- und Cinch-Anschlüsse. | Aktiviert |
+| Bedienungsanleitung | Öffnet die Anleitung wie die Taste `help`. | Aktiviert |
 | Bildeinstellungen | Öffnet das Menü für Helligkeit, Bildprofil und weitere Bildeinstellungen. | Aktiviert |
 | Bildformat | Öffnet die Auswahl für das Bildformat, etwa Automatik, Vollbild oder 4:3. | Aktiviert |
 | Bildschirm aus | Schaltet nur das Bild aus. Der Ton läuft weiter. | Deaktiviert |
 | Bildschirm ein | Aktiviert das Bild mit der Exit-Taste. Diese kann auch ein geöffnetes Menü schließen. | Deaktiviert |
 | Bildschirm ein/aus | Schaltet das Bild aus und wieder ein. Der Ton läuft weiter. | Aktiviert |
+| CEC-Einstellungen | Öffnet bei Google TV die Schnelleinstellungen. | Deaktiviert |
+| CEC-Gerätemenü | Ruft das Gerätemenü auf, bei Google TV den Startbildschirm. | Deaktiviert |
+| CEC-Kontextmenü | Fordert das Kontextmenü an. Bei Google TV war keine Wirkung sichtbar. | Deaktiviert |
+| CEC-Medienmenü | Fordert das Medienmenü an. Bei Google TV war keine Wirkung sichtbar. | Deaktiviert |
+| Dateimanager | Öffnet den Dateimanager zum Kopieren, Verschieben oder Löschen von Dateien. | Deaktiviert |
 | Demo-Menü | Öffnet die Auswahl „Ja“ oder „Nein“ für den Demomodus. | Deaktiviert |
+| DVB-Radio | Schaltet auf DVB-Radio um. Beim Topas wird das Bild nach einigen Sekunden dunkel. | Aktiviert |
 | Eingangsquelle | Zeigt die aktive Quelle an und wechselt zwischen Metz-TV und den verfügbaren externen Eingängen. | Aktiviert |
 | Einschalten | Schaltet den Fernseher per Wake-on-LAN ein. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Deaktiviert |
 | Equalizer | Öffnet den Equalizer zur Einstellung der einzelnen Frequenzbänder. | Aktiviert |
@@ -28,11 +40,17 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Farbtaste Rot | Ruft die im aktuellen Menü rot markierte Funktion auf. | Deaktiviert |
 | Fernseher ein/aus | Schaltet den Fernseher ein oder versetzt ihn in den Standby. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Aktiviert |
 | Fernsteuerung | Sendet einzelne Tasten oder Tastenfolgen aus Automatisierungen und Skripten. | Deaktiviert |
+| Internetradio | Öffnet die Senderauswahl des Internetradios. | Aktiviert |
+| Kindersicherung | Öffnet das Menü der Kindersicherung. | Deaktiviert |
 | Lauter | Erhöht die Lautstärke um eine Stufe. | Aktiviert |
 | Lautsprechermenü | Öffnet die Auswahl „Ein“ oder „Aus“ für die Lautsprecher. | Deaktiviert |
 | Leiser | Verringert die Lautstärke um eine Stufe. | Aktiviert |
-| Menü | Öffnet das Fernsehmenü. | Aktiviert |
+| Mediaplayer – Alle Medien | Zeigt alle Medientypen an. | Aktiviert |
+| Mediaplayer – Fotos | Öffnet die Fotoübersicht. | Deaktiviert |
+| Mediaplayer – Musik | Öffnet die Musikliste. | Deaktiviert |
+| Mediaplayer – Videos | Öffnet die Videoliste. | Deaktiviert |
 | Menü verlassen | Schließt das Menü. | Aktiviert |
+| Menü | Öffnet das Fernsehmenü. | Aktiviert |
 | Mute | Schaltet den Ton stumm oder wieder ein. | Aktiviert |
 | Nach links | Bewegt die Auswahl nach links. | Aktiviert |
 | Nach oben | Bewegt die Auswahl nach oben. | Aktiviert |
@@ -45,7 +63,11 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Sleep-Timer | Öffnet das Menü für die automatische Abschaltung. | Aktiviert |
 | Sonderfunktionen abfragen | Zeigt unter „Diagnose“ die Anzahl und IDs der unterstützten Funktionen als Attribute an. | Deaktiviert |
 | Status aktualisieren | Fragt den Betriebszustand, die verfügbaren Eingänge und die aktive Quelle erneut ab. | Aktiviert |
+| Statusanzeige ein/aus | Blendet die Anzeige am Fernsehgerät ein oder aus. Das Fernsehbild bleibt unverändert. | Aktiviert |
 | Toneinstellungen | Öffnet das Menü für Sprachverständlichkeit, Tonmodus, Tonspur und weitere Toneinstellungen. | Aktiviert |
+| TV-Betrieb | Wechselt zurück zum zuletzt gesehenen TV-Sender. | Aktiviert |
+| Untertitel | Öffnet kurz die Auswahl für Sprache oder „Aus“. | Aktiviert |
+| USB-Gerät abmelden | Öffnet den Abmeldedialog. Ohne USB-Gerät lässt sich der Hinweis mit OK oder Exit schließen. | Deaktiviert |
 | Vorheriger Sender | Wechselt bei „Metz-TV“ zum vorherigen Sender. | Aktiviert |
 | Zurück | Geht im Menü eine Ebene zurück. | Aktiviert |
 
@@ -82,40 +104,42 @@ Für den Senderwechsel über den internen Tuner muss vorher „Metz-TV“ als Ei
 
 Die optionale Diagnose „Sonderfunktionen abfragen“ liest die verfügbaren Funktionen aus. Unter **Entwicklerwerkzeuge → Zustände** findest du beim Button die Anzahl (`function_count`), alle IDs (`function_ids`) und die noch unbekannten IDs (`unknown_ids`).
 
-Die nachfolgende Tabelle enthält die vom getesteten Metz Topas 65TY91 gemeldeten Sonderfunktionen. Da bislang keine vollständige Protokolldokumentation vorliegt, konnten noch nicht alle Funktionen identifiziert werden. Je nach Gerätemodell und Firmwareversion können die verfügbaren Funktionen abweichen.
+Die nachfolgende Tabelle enthält die vom getesteten Metz Topas 65TY91 gemeldeten Sonderfunktionen. Je nach Gerätemodell und Firmwareversion können die verfügbaren Funktionen abweichen.
+
+Für die CEC-Menüs muss der passende HDMI-Eingang ausgewählt und das angeschlossene Gerät eingeschaltet sein. Welche Menüs sich öffnen, hängt vom Gerät ab. Beim getesteten Chromeplayer reichte die Eingangsumschaltung über Home Assistant zum Aufwecken nicht aus.
 
 | Funktionsnummer | Funktionsbeschreibung |
 | ---: | --- |
-| 1 | unbekannt |
-| 2 | unbekannt |
-| 3 | unbekannt |
-| 4 | unbekannt |
-| 5 | unbekannt |
-| 6 | unbekannt |
-| 8 | unbekannt |
+| 1 | Mediaplayer – Videos |
+| 2 | Mediaplayer – Fotos |
+| 3 | Mediaplayer – Musik |
+| 4 | Aufnahme-Archiv |
+| 5 | Mediaplayer – Alle Medien |
+| 6 | Aufnahmetimer |
+| 8 | Dateimanager |
 | 9 | Öffnet das Menü für das Bildformat. |
-| 10 | unbekannt |
+| 10 | Untertitel |
 | 11 | Öffnet den Sleep-Timer. |
-| 12 | unbekannt |
-| 13 | unbekannt |
-| 14 | unbekannt |
-| 15 | unbekannt |
-| 16 | unbekannt |
-| 17 | unbekannt |
-| 18 | unbekannt |
-| 19 | unbekannt |
-| 20 | unbekannt |
+| 12 | Automatische Einschaltzeit |
+| 13 | Automatische Ausschaltzeit |
+| 14 | Kindersicherung |
+| 15 | TV-Betrieb |
+| 16 | DVB-Radio |
+| 17 | Internetradio |
+| 18 | AV-Anschlüsse |
+| 19 | USB-Gerät abmelden |
+| 20 | Bedienungsanleitung |
 | 22 | Schaltet das Bild aus. Der Ton läuft weiter. |
-| 24 | unbekannt |
-| 25 | unbekannt |
-| 26 | unbekannt |
-| 27 | unbekannt |
+| 24 | CEC-Gerätemenü |
+| 25 | CEC-Einstellungen |
+| 26 | CEC-Medienmenü |
+| 27 | CEC-Kontextmenü |
 | 28 | Öffnet die Toneinstellungen. |
-| 30 | unbekannt |
+| 30 | Server-Standby (im TV-Betrieb nicht verfügbar). |
 | 31 | Öffnet den 7-Band-Equalizer. |
-| 32 | unbekannt |
+| 32 | 3D-Konfiguration (am Topas ohne sichtbare Wirkung). |
 | 33 | unbekannt |
-| 37 | unbekannt |
+| 37 | Statusanzeige ein/aus |
 | 38 | unbekannt |
 | 39 | Öffnet die Bildeinstellungen. |
 | 40 | unbekannt |
@@ -154,13 +178,16 @@ data:
 Für `remote.send_command` stehen folgende Tastennamen zur Verfügung.
 
 - **Ein- und Ausschalten** – `power`, `off`
-- **Menüs und Eingangsquelle** – `home`, `menu`, `epg`, `av`
+- **Menüs und Eingangsquelle** – `home`, `menu`, `epg`, `av`, `help`, `portal`, `text`, `pip`
+- **Funktionstasten** – `f1`, `f2`, `f3`
 - **Navigation** – `up`, `down`, `left`, `right`, `ok`, `back`, `exit`
 - **Lautstärke und Stummschaltung** – `vol_up`, `vol_down`, `mute`
 - **Senderwechsel** – `ch_up`, `ch_down`
 - **Zifferntasten** – `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`
-- **Wiedergabe** – `play`, `pause`, `stop`
+- **Wiedergabe und Aufnahme** – `play`, `pause`, `stop`, `rewind`, `forward`, `record`
 - **Farbtasten** – `red`, `green`, `yellow`, `blue`
+
+Bei der Archivwiedergabe pausiert `pause` die Wiedergabe und setzt sie beim nächsten Drücken fort.
 
 Die Tasten `mute` und `power` schalten jeweils um. Zum gezielten Ausschalten verwende `off`. Gedrückthalten wird noch nicht unterstützt.
 

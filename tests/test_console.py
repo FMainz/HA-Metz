@@ -9,6 +9,21 @@ from tools import metz_test as m
 
 class ConsoleTest(unittest.TestCase):
     @patch("builtins.print")
+    def test_function_classification(self, output):
+        with patch.object(m, "functions", return_value=[20, 26, 27, 30, 32, 33, 37]):
+            m.command(m.Client("192.0.2.1"), None, "funktionen")
+        lines = [call.args[0] for call in output.call_args_list]
+        self.assertEqual([int(line[:2]) for line in lines if "noch nicht" in line], [26, 27, 30, 32])
+        self.assertIn("33  unbekannt (gesperrt)", lines)
+        self.assertIn("37  Statusanzeige ein/aus", lines)
+        with patch.object(m.native, "mecari") as send:
+            for number in (33, 38, 40, 41, 42, 45, 46):
+                with self.assertRaises(m.MetzError):
+                    m.native.execute("tv", number)
+            send.assert_not_called()
+
+
+    @patch("builtins.print")
     @patch("tools.metz_test.native.socket.create_connection")
     def test_station_list_export(self, connect, output):
         data = bytes(range(256)) * 300
@@ -168,7 +183,7 @@ class ConsoleTest(unittest.TestCase):
     @patch("tools.metz_test.native.mecari")
     def test_unknown_blocked(self, call):
         with self.assertRaises(m.MetzError):
-            m.execute("192.0.2.1", 1)
+            m.execute("192.0.2.1", 33)
         call.assert_not_called()
 
     @patch("tools.metz_test.native.mecari", return_value=bytes(9))
@@ -198,3 +213,41 @@ class ConsoleTest(unittest.TestCase):
         ping.assert_called_once_with(tv.host)
         tv.status.assert_called_once()
         self.assertEqual(output.call_count, 3)
+
+    @patch("builtins.print")
+    @patch("tools.metz_test.time.sleep")
+    @patch("tools.metz_test.native.socket.create_connection")
+    def test_tune_and_verify(self, connect, sleep, output):
+        sock = connect.return_value.__enter__.return_value
+        sock.makefile.side_effect = [
+            BytesIO(bytes.fromhex("00000007 01fd0001010096 00000009 011100010100960000")),
+            BytesIO(bytes.fromhex("00000007 01fd000201009a 0000000b 0111000201009a0000003d")),
+        ]
+        with TemporaryDirectory() as folder, patch.object(m, "STATION_DIR", Path(folder)):
+            m.command(Mock(host="tv"), None, "sender 61")
+        self.assertEqual([item.args[0] for item in sock.sendall.call_args_list], [
+            bytes.fromhex("00000009 01470001010096 003d"),
+            bytes.fromhex("00000007 0147000201009a")])
+        output.assert_any_call("Sender-ID: 61")
+
+    @patch("tools.metz_test.native.mecari")
+    def test_tune_errors(self, call):
+        for arg in ("0", "65536", "-1", "61 90", "x"):
+            with self.assertRaises(ValueError):
+                m.command(Mock(host="tv"), None, "sender " + arg)
+        call.assert_not_called()
+        for reply in (bytes(7), bytes(7) + bytes.fromhex("0102")):
+            call.return_value = reply
+            with self.assertRaises(m.MetzError):
+                m.native.tune_station("tv", 90)
+
+    @patch("tools.metz_test.native.functions", return_value=[4])
+    @patch("tools.metz_test.native.mecari")
+    def test_archive_menu(self, call, functions):
+        self.assertEqual(len(m.FUNCTION_NAMES), 32)
+        call.return_value = bytes(9)
+        m.native.execute("tv", 4)
+        call.assert_called_once_with("tv", 0x6C, bytes.fromhex("00000004"))
+        call.return_value = bytes(7) + bytes.fromhex("0104")
+        with self.assertRaisesRegex(m.MetzError, "Betriebszustand"):
+            m.native.execute("tv", 4)

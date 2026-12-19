@@ -99,6 +99,72 @@
       },
       "function_red": {
         "default": "mdi:circle"
+      },
+      "function_1": {
+        "default": "mdi:movie-open"
+      },
+      "function_2": {
+        "default": "mdi:image-multiple"
+      },
+      "function_3": {
+        "default": "mdi:music"
+      },
+      "function_4": {
+        "default": "mdi:archive"
+      },
+      "function_5": {
+        "default": "mdi:play-circle"
+      },
+      "function_6": {
+        "default": "mdi:calendar-clock"
+      },
+      "function_8": {
+        "default": "mdi:folder-open"
+      },
+      "function_10": {
+        "default": "mdi:subtitles"
+      },
+      "function_12": {
+        "default": "mdi:alarm"
+      },
+      "function_13": {
+        "default": "mdi:alarm-off"
+      },
+      "function_14": {
+        "default": "mdi:lock"
+      },
+      "function_15": {
+        "default": "mdi:television"
+      },
+      "function_16": {
+        "default": "mdi:radio"
+      },
+      "function_17": {
+        "default": "mdi:web"
+      },
+      "function_18": {
+        "default": "mdi:video-input-hdmi"
+      },
+      "function_19": {
+        "default": "mdi:usb"
+      },
+      "function_20": {
+        "default": "mdi:book-open-page-variant"
+      },
+      "function_24": {
+        "default": "mdi:television-guide"
+      },
+      "function_25": {
+        "default": "mdi:cog"
+      },
+      "function_26": {
+        "default": "mdi:play-box-outline"
+      },
+      "function_27": {
+        "default": "mdi:menu-open"
+      },
+      "function_37": {
+        "default": "mdi:clock-digital"
       }
     },
     "number": {

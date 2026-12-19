@@ -24,13 +24,26 @@ def frame(stream):
     return read(size)
 
 
-# Zuordnungen aus solaris256/metz-desktop-remote, am Topas 65TY91 geprüft.
-KNOWN = {
+# Original shortcuts from metz-desktop-remote, extended with on-device tests.
+FUNCTION_NAMES = {
     9: "Bildformat", 11: "Sleep-Timer", 22: "Bildschirm aus",
     28: "Toneinstellungen", 31: "Equalizer", 39: "Bildeinstellungen",
     43: "Lautsprechermenü", 44: "Demo-Menü",
+    1: "Mediaplayer – Videos", 2: "Mediaplayer – Fotos",
+    3: "Mediaplayer – Musik", 4: "Aufnahme-Archiv", 5: "Mediaplayer – Alle Medien",
+    6: "Aufnahmetimer", 8: "Dateimanager", 10: "Untertitel",
+    12: "Automatische Einschaltzeit", 13: "Automatische Ausschaltzeit",
+    14: "Kindersicherung", 15: "TV-Betrieb", 16: "DVB-Radio",
+    17: "Internetradio", 18: "AV-Anschlüsse", 19: "USB-Gerät abmelden",
+    20: "Bedienungsanleitung", 24: "CEC-Gerätemenü", 25: "CEC-Einstellungen",
+    26: "CEC-Medienmenü", 27: "CEC-Kontextmenü", 30: "Server-Standby",
+    32: "3D-Konfiguration", 37: "Statusanzeige ein/aus",
 }
 
+# Topas 65TY91, V2.33A: 26/27 had no visible effect on Google TV,
+# 30 returned 01 04 in TV mode, 32 had no visible effect.
+# A successful reply alone does not establish support on the HDMI device.
+UNCONFIRMED = frozenset({26, 27, 30, 32})
 
 _counter = count(1)
 
@@ -282,6 +295,17 @@ def set_volume(host, percent):
     return _volume_reply(mecari(host, 0x0003, bytes([percent])), 0x0003)
 
 
+def tune_station(host, station_id):
+    """Request a main-picture change using the TV's unique station ID."""
+    if type(station_id) is not int or not 1 <= station_id <= 65535:
+        raise ValueError("Sender-ID muss zwischen 1 und 65535 liegen.")
+    reply = mecari(host, 0x0096, struct.pack(">H", station_id))
+    if len(reply) != 9:
+        raise MetzError(f"Unerwartete Antwort zur Senderwahl: {reply[:16].hex(' ')}")
+    if reply[7:] != bytes(2):
+        raise MetzError(f"Senderwahl für ID {station_id} abgelehnt (Status {reply[7:].hex(' ')})")
+
+
 def get_station_id(host, *, trace=None):
     """Read the main picture's unique station ID, not its channel number."""
     reply = mecari(host, 0x009A, trace=trace)
@@ -306,10 +330,16 @@ def functions(host):
 
 
 def execute(host, number):
-    if number not in KNOWN:
+    if number not in FUNCTION_NAMES:
         raise MetzError("Unbekannte Funktions-ID gesperrt.")
     # Vor jedem Aufruf die vom TV über TCP-Port 1938 gemeldeten IDs prüfen.
     if number not in functions(host):
         raise MetzError("Diese Funktion wird vom TV nicht gemeldet.")
     # Bei Menüaufrufen bestätigt die Antwort keine Änderung der Einstellung.
-    mecari(host, 0x006C, struct.pack(">I", number))
+    reply = mecari(host, 0x006C, struct.pack(">I", number))
+    if len(reply) != 9:
+        raise MetzError("Unerwartete Antwort zur Sonderfunktion")
+    if reply[7:] != bytes(2):
+        reason = {2: "nicht unterstützt", 4: "im aktuellen Betriebszustand nicht verfügbar"}
+        raise MetzError(f"Funktion {number}: {reason.get(reply[8], 'TV meldet Fehler')} "
+                        f"(Status {reply[7:].hex(' ')})")

@@ -122,6 +122,72 @@
       },
       "function_red": {
         "name": "Farbtaste Rot"
+      },
+      "function_1": {
+        "name": "Mediaplayer – Videos"
+      },
+      "function_2": {
+        "name": "Mediaplayer – Fotos"
+      },
+      "function_3": {
+        "name": "Mediaplayer – Musik"
+      },
+      "function_4": {
+        "name": "Aufnahme-Archiv"
+      },
+      "function_5": {
+        "name": "Mediaplayer – Alle Medien"
+      },
+      "function_6": {
+        "name": "Aufnahmetimer"
+      },
+      "function_8": {
+        "name": "Dateimanager"
+      },
+      "function_10": {
+        "name": "Untertitel"
+      },
+      "function_12": {
+        "name": "Automatische Einschaltzeit"
+      },
+      "function_13": {
+        "name": "Automatische Ausschaltzeit"
+      },
+      "function_14": {
+        "name": "Kindersicherung"
+      },
+      "function_15": {
+        "name": "TV-Betrieb"
+      },
+      "function_16": {
+        "name": "DVB-Radio"
+      },
+      "function_17": {
+        "name": "Internetradio"
+      },
+      "function_18": {
+        "name": "AV-Anschlüsse"
+      },
+      "function_19": {
+        "name": "USB-Gerät abmelden"
+      },
+      "function_20": {
+        "name": "Bedienungsanleitung"
+      },
+      "function_24": {
+        "name": "CEC-Gerätemenü"
+      },
+      "function_25": {
+        "name": "CEC-Einstellungen"
+      },
+      "function_26": {
+        "name": "CEC-Medienmenü"
+      },
+      "function_27": {
+        "name": "CEC-Kontextmenü"
+      },
+      "function_37": {
+        "name": "Statusanzeige ein/aus"
       }
     },
     "select": {

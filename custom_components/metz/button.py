@@ -4,7 +4,14 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
 
 from .entity import MetzEntity
-from .mecari import KNOWN, functions
+from .mecari import FUNCTION_NAMES, functions
+
+
+# No automatic exit: 13 → 14 replaces the dialog, while 15/16 can
+# switch the source underneath it. An exit could close an unrelated menu.
+# 20 opens the same manual as the help key. 37 toggles the front display.
+DEFAULT_FUNCTIONS = (4, 5, 6, 9, 10, 11, 15, 16, 17, 18, 20, 28, 31, 37, 39)
+OPTIONAL_FUNCTIONS = (1, 2, 3, 8, 12, 13, 14, 19, 22, 24, 25, 26, 27, 43, 44)
 
 
 COLOR_KEYS = ("red", "green", "yellow", "blue")
@@ -16,8 +23,9 @@ KEY_ACTIONS = (
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    actions = [*KNOWN, *KEY_ACTIONS, "screen", "screen_on", "status", "functions", "off"]
-    optional = {*COLOR_KEYS, 22, "screen_on", 43, 44, "functions"}
+    actions = [*DEFAULT_FUNCTIONS, *OPTIONAL_FUNCTIONS, *KEY_ACTIONS,
+                "screen", "screen_on", "status", "functions", "off"]
+    optional = {*COLOR_KEYS, *OPTIONAL_FUNCTIONS, "screen_on", "functions"}
     if entry.data.get("mac"):
         actions.extend(("tv_power", "wake"))
         optional.update(("off", "wake"))
@@ -43,7 +51,7 @@ class MetzButton(MetzEntity, ButtonEntity):
         attrs = super().extra_state_attributes
         if self._ids is not None:
             attrs.update(function_ids=self._ids, function_count=len(self._ids),
-                         unknown_ids=[i for i in self._ids if i not in KNOWN])
+                         unknown_ids=[i for i in self._ids if i not in FUNCTION_NAMES])
         return attrs
 
     @property

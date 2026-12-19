@@ -12,7 +12,7 @@ from tempfile import NamedTemporaryFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components/metz"))
 from client import Client, KEYS, MetzError
 import mecari as native
-from mecari import KNOWN, functions
+from mecari import FUNCTION_NAMES, UNCONFIRMED, functions
 from wol import normalize_mac, wake
 if __package__:
     from .metz_senderliste import parse as parse_stations
@@ -25,6 +25,7 @@ quelle 16    Quelle anhand ihrer dezimalen ID wählen
 lautstärke   Aktuelle Lautstärke in Prozent abfragen (auch: vol)
 voltest      Lautstärke nur lesen, Antwort nach ACK prüfen (bis 15 s)
 sender       Sender-ID des Hauptbilds abfragen (Diagnose, bis 15 s)
+sender 61    Hauptbild per Sender-ID wechseln (kein Programmplatz)
 senderliste  Senderliste vom TV als lokale .mst50-Datei exportieren
 timer        Vorhandene Timer nur auslesen
 epginfo      Jetzt und danach im Hauptbild abfragen, ohne Menü
@@ -45,7 +46,7 @@ ALIASES = {"+": "vol_up", "-": "vol_down", "p+": "ch_up", "p-": "ch_down", "aus"
 
 def execute(host, number):
     native.execute(host, number)
-    print(f"{number} – {KNOWN[number]} gesendet. Wirkung am TV prüfen.")
+    print(f"{number} – {FUNCTION_NAMES[number]} gesendet. Wirkung am TV prüfen.")
 
 
 def send_wake(mac):
@@ -215,6 +216,17 @@ def command(tv, mac, line):
     elif cmd == ["sender"]:
         station = native.get_station_id(tv.host, trace=print)
         print(f"Sender-ID im Hauptbild: {station} (0x{station:04X})")
+    elif cmd[0] == "sender":
+        if len(cmd) != 2 or not cmd[1].isdecimal():
+            raise ValueError("Verwendung: sender oder sender <Sender-ID>")
+        target = int(cmd[1])
+        native.tune_station(tv.host, target)
+        print(f"TV hat die Wahl von ID {target} bestätigt. Prüfe Hauptbild …")
+        time.sleep(2)
+        actual = native.get_station_id(tv.host)
+        show_station(actual)
+        if actual != target:
+            print("Ziel noch nicht bestätigt. Mit sender erneut prüfen.")
     elif cmd == ["voltest"]:
         print(f"Lautstärke: {native.get_volume(tv.host, trace=print)} %")
     elif cmd[0] in ("lautstärke", "lautstaerke", "vol"):
@@ -228,7 +240,10 @@ def command(tv, mac, line):
             raise ValueError("Verwendung: vol oder vol <0–100>")
     elif cmd == ["funktionen"]:
         for number in functions(tv.host):
-            print(f"{number:2}  {KNOWN.get(number, 'unbekannt (gesperrt)')}")
+            label = FUNCTION_NAMES.get(number, "unbekannt (gesperrt)")
+            if number in UNCONFIRMED:
+                label += " (noch nicht am Gerät bestätigt)"
+            print(f"{number:2}  {label}")
     elif len(cmd) == 2 and cmd[0] == "funktion" and cmd[1].isdecimal():
         execute(tv.host, int(cmd[1]))
     elif cmd == ["ein"]:
@@ -254,13 +269,19 @@ def command(tv, mac, line):
 # Mit „status“ die Quellen prüfen. Beim Topas wählt „quelle 16“ HDMI 1
 # und „quelle 0“ wechselt zurück zum internen Tuner.
 # „funktionen“ liest die IDs über TCP-Port 1938 aus, ohne sie auszuführen.
-# „funktion 9“ öffnet das Bildformat-Menü. Freigegeben sind nur die IDs
-# 9, 11, 22, 28, 31, 39, 43 und 44, sofern der TV sie aktuell meldet.
+# „funktion 9“ öffnet das Bildformat-Menü. Nur bekannte und vom TV gemeldete IDs sind zulässig.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ip", type=IPv4Address)
     parser.add_argument("--mac", type=normalize_mac)
     args = parser.parse_args()
+    if sys.stdin.isatty():
+        try:
+            import readline  # Enables editing and session history for input().
+        except ImportError:
+            pass
+        else:
+            print("↑/↓ Befehlsverlauf dieser Sitzung · ←/→ Bearbeiten · Enter ausführen")
     tv = Client(args.ip)
     print(HELP)
     while True:

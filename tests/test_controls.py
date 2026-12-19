@@ -1,5 +1,7 @@
 """Check the direct controls with simulated Home Assistant base classes."""
 import importlib
+import json
+from pathlib import Path
 from enum import IntFlag
 import sys
 import types
@@ -7,6 +9,9 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from test_power import load_module
+
+
+OPTIONAL_IDS = {1, 2, 3, 8, 12, 13, 14, 19, 22, 24, 25, 26, 27, 43, 44}
 
 
 class Features(IntFlag):
@@ -66,13 +71,35 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             await button.async_press()
             self.c.command.assert_awaited_with(self.c.tv.key, key)
 
+    async def test_special_buttons(self):
+        buttons = []
+        await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
+        indexed = {b.action: b for b in buttons if isinstance(b.action, int)}
+        self.assertEqual(len(buttons), len({b._attr_unique_id for b in buttons}))
+        self.assertEqual(set(indexed), OPTIONAL_IDS | {
+            4, 5, 6, 9, 10, 11, 15, 16, 17, 18, 20, 28, 31, 37, 39,
+        })
+        root = Path(__file__).resolve().parents[1] / "custom_components/metz"
+        for file in ("translations/de.json", "translations/en.json", "icons.json"):
+            labels = json.loads((root / file).read_text(encoding="utf-8"))["entity"]["button"]
+            for button in indexed.values():
+                label = labels[button._attr_translation_key]
+                self.assertTrue(label["default" if file == "icons.json" else "name"])
+        for number, button in indexed.items():
+            if number == 22:  # Handled by the separate screen controller.
+                continue
+            self.c.special = AsyncMock()
+            await button.async_press()
+            self.c.special.assert_awaited_once_with(number)
+        self.c.command.assert_not_awaited()
+
     async def test_tv_toggle(self):
         buttons = []
         self.c.turn_on = AsyncMock()
         entry = Mock(runtime_data=self.c, data={"mac": "02:00:00:00:00:01"})
         await self.button.async_setup_entry(None, entry, buttons.extend)
         self.assertEqual({b.action for b in buttons if not b._attr_entity_registry_enabled_default},
-                         {"red", "green", "yellow", "blue", 43, 44, 22, "screen_on", "functions", "wake", "off"})
+                         {"red", "green", "yellow", "blue", *OPTIONAL_IDS, "screen_on", "functions", "wake", "off"})
         button = next(b for b in buttons if b.action == "tv_power")
         await button.async_press()
         self.c.command.assert_awaited_once_with(self.c.tv.key, "off")
@@ -101,18 +128,18 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse({"tv_power", "wake"} & indexed.keys())
         self.assertTrue(indexed["off"]._attr_entity_registry_enabled_default)
         self.assertEqual({b.action for b in buttons if not b._attr_entity_registry_enabled_default},
-                         {"red", "green", "yellow", "blue", 43, 44, 22, "screen_on", "functions"})
+                         {"red", "green", "yellow", "blue", *OPTIONAL_IDS, "screen_on", "functions"})
         self.c.special = AsyncMock()
         for i in (43, 44):
             await indexed[i].async_press()
             self.c.special.assert_awaited_with(i)
         query = indexed["functions"]
         self.assertEqual(query._attr_entity_category, "diagnostic")
-        self.c.command.return_value = [1, 43, 44]
+        self.c.command.return_value = [1, 26, 27, 30, 32, 33]
         query.async_write_ha_state = Mock()
         await query.async_press()
-        self.assertEqual(query.extra_state_attributes["unknown_ids"], [1])
-        self.assertEqual(query.extra_state_attributes["function_count"], 3)
+        self.assertEqual(query.extra_state_attributes["unknown_ids"], [33])
+        self.assertEqual(query.extra_state_attributes["function_count"], 6)
 
     async def test_input(self):
         self.assertEqual(self.source.current_option, "Metz-TV")

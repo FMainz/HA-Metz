@@ -122,6 +122,72 @@
       },
       "function_red": {
         "name": "Red button"
+      },
+      "function_1": {
+        "name": "Media player – Videos"
+      },
+      "function_2": {
+        "name": "Media player – Photos"
+      },
+      "function_3": {
+        "name": "Media player – Music"
+      },
+      "function_4": {
+        "name": "Recording archive"
+      },
+      "function_5": {
+        "name": "Media player – All media"
+      },
+      "function_6": {
+        "name": "Recording timers"
+      },
+      "function_8": {
+        "name": "File manager"
+      },
+      "function_10": {
+        "name": "Subtitles"
+      },
+      "function_12": {
+        "name": "Automatic power-on time"
+      },
+      "function_13": {
+        "name": "Automatic power-off time"
+      },
+      "function_14": {
+        "name": "Parental controls"
+      },
+      "function_15": {
+        "name": "TV mode"
+      },
+      "function_16": {
+        "name": "DVB radio"
+      },
+      "function_17": {
+        "name": "Internet radio"
+      },
+      "function_18": {
+        "name": "AV inputs"
+      },
+      "function_19": {
+        "name": "Eject USB device"
+      },
+      "function_20": {
+        "name": "User guide"
+      },
+      "function_24": {
+        "name": "CEC device menu"
+      },
+      "function_25": {
+        "name": "CEC settings"
+      },
+      "function_26": {
+        "name": "CEC media menu"
+      },
+      "function_27": {
+        "name": "CEC context menu"
+      },
+      "function_37": {
+        "name": "Toggle status display"
       }
     },
     "select": {
