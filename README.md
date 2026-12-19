@@ -116,6 +116,7 @@ Unter **Entwicklerwerkzeuge → Zustände** findest du beim Media Player je nach
 
 | Attribut | Bedeutung |
 | --- | --- |
+| `media_content_type`, `media_channel` | Bei Senderempfang `channel` und die Senderanzeige mit Programmplatz, z. B. „4 · kabel eins“ |
 | `station_id`, `station_name` | Interne Sender-ID und Sendername |
 | `station_list`, `channel_number` | Referenzliste und Programmplatz |
 | `media_title`, `programme_start`, `programme_minutes` | Titel, Beginn in UTC und Dauer in Minuten |

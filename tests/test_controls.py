@@ -176,7 +176,10 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         field = self.number.ChannelNumber(self.c)
         player = self.player.MetzPlayer(self.c)
         self.assertEqual(field.native_value, 1)
-        self.assertEqual(player.media_channel, "Das Erste HD")
+        self.assertEqual(player.media_content_type, "channel")
+        self.assertEqual(player.media_channel, "1 · Das Erste HD")
+        self.assertEqual(player.extra_state_attributes["station_name"], "Das Erste HD")
+        self.assertEqual(player.extra_state_attributes["channel_number"], 1)
         self.assertEqual(player.media_title, "Nachrichten")
         attrs = player.extra_state_attributes
         self.assertEqual(attrs["station_id"], 90)
@@ -186,7 +189,21 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(field.native_value)
         self.assertIsNone(player.media_title)
         self.assertIsNone(player.media_channel)
+        self.assertIsNone(player.media_content_type)
         self.assertNotIn("station_id", player.extra_state_attributes)
+
+    async def test_channel_without_epg_or_complete_listing(self):
+        module = load_module()
+        self.c.tuner_active = True
+        player = self.player.MetzPlayer(self.c)
+        for name, slot, label in [
+            ("Antenne", 1, "1 · Antenne"), ("Antenne", None, "Antenne"),
+            (None, 4, "4"), (None, None, None),
+        ]:
+            with self.subTest(name=name, slot=slot):
+                self.c.programme = module.guide.Programme(289, name, slot, None, None)
+                self.assertEqual(player.media_channel, label)
+                self.assertEqual(player.media_title, name)
 
     async def test_player_channels(self):
         player = self.player.MetzPlayer(self.c)

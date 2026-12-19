@@ -20,9 +20,17 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
         return self.coordinator.programme if self.coordinator.tuner_active else None
 
     @property
+    def media_content_type(self):
+        return "channel" if self._programme else None
+
+    @property
     def media_channel(self):
         info = self._programme
-        return info.name if info else None
+        if not info:
+            return None
+        if info.slot is None:
+            return info.name
+        return f"{info.slot} · {info.name}" if info.name else str(info.slot)
 
     @property
     def media_title(self):
