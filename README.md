@@ -2,7 +2,7 @@
 
 [![Paketdownloads](https://img.shields.io/github/downloads/FMainz/HA-Metz/total?style=flat-square&color=red&label=Paketdownloads)](https://github.com/FMainz/HA-Metz/releases)
 
-HA-Metz ist eine experimentelle Integration zur lokalen Steuerung von Metz-Classic-Fernsehern über Home Assistant. Als Protokollreferenz diente [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Integration wurde mit einem Metz Topas 65TY91 mit der Firmware V2.33A getestet.
+HA-Metz ist eine benutzerdefinierte Integration zur lokalen Steuerung von Metz-Classic-Fernsehern über Home Assistant. Als Protokollreferenz diente [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Integration wurde mit einem Metz Topas 65TY91 mit der Firmware V2.33A getestet.
 
 Über den Media Player kannst du den Fernseher ein- und ausschalten, die Eingangsquelle auswählen, die Lautstärke verändern, den Ton stummschalten und zwischen den Sendern wechseln.
 
@@ -60,12 +60,12 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Nach unten | Bewegt die Auswahl nach unten. | Aktiviert |
 | Nächster Sender | Wechselt bei „Metz-TV“ zum nächsten Sender. | Aktiviert |
 | OK | Bestätigt die aktuelle Auswahl. | Aktiviert |
+| OLED-Klartextdisplay ein/aus | Schaltet die kleine OLED-Anzeige für Uhrzeit oder Sendernamen unterhalb des Bildschirms ein oder aus. Das Fernsehbild bleibt unverändert. | Aktiviert |
 | Programmspeicherplatz | Wählt bei „Metz-TV“ einen Sender über seine Nummer (1–9999). | Aktiviert |
 | Programmübersicht (EPG) | Öffnet die elektronische Programmzeitschrift auf dem Fernseher. | Aktiviert |
 | Sleep-Timer | Öffnet das Menü für die automatische Abschaltung. | Aktiviert |
 | Sonderfunktionen abfragen | Zeigt unter „Diagnose“ die Anzahl und IDs der unterstützten Funktionen als Attribute an. | Deaktiviert |
 | Status aktualisieren | Fragt den Betriebszustand, die verfügbaren Eingänge und die aktive Quelle erneut ab. | Aktiviert |
-| Statusanzeige ein/aus | Blendet die Anzeige am Fernsehgerät ein oder aus. Das Fernsehbild bleibt unverändert. | Aktiviert |
 | Toneinstellungen | Öffnet das Menü für Sprachverständlichkeit, Tonmodus, Tonspur und weitere Toneinstellungen. | Aktiviert |
 | TV-Betrieb | Wechselt zurück zum zuletzt gesehenen TV-Sender. | Aktiviert |
 | Untertitel | Öffnet kurz die Auswahl für Sprache oder „Aus“. | Aktiviert |
@@ -143,7 +143,7 @@ Für die CEC-Menüs muss der passende HDMI-Eingang ausgewählt und das angeschlo
 | 31 | Öffnet den 7-Band-Equalizer. |
 | 32 | 3D-Konfiguration (am Topas ohne sichtbare Wirkung). |
 | 33 | unbekannt |
-| 37 | Statusanzeige ein/aus |
+| 37 | OLED-Klartextdisplay ein/aus |
 | 38 | unbekannt |
 | 39 | Öffnet die Bildeinstellungen. |
 | 40 | unbekannt |

@@ -37,7 +37,7 @@ FUNCTION_NAMES = {
     17: "Internetradio", 18: "AV-Anschlüsse", 19: "USB-Gerät abmelden",
     20: "Bedienungsanleitung", 24: "CEC-Gerätemenü", 25: "CEC-Einstellungen",
     26: "CEC-Medienmenü", 27: "CEC-Kontextmenü", 30: "Server-Standby",
-    32: "3D-Konfiguration", 37: "Statusanzeige ein/aus",
+    32: "3D-Konfiguration", 37: "OLED-Klartextdisplay ein/aus",
 }
 
 # Topas 65TY91, V2.33A: 26/27 had no visible effect on Google TV,

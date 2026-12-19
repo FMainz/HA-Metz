@@ -8,13 +8,13 @@
         "default": "mdi:power"
       },
       "function_off": {
-        "default": "mdi:power"
+        "default": "mdi:power-off"
       },
       "function_9": {
         "default": "mdi:aspect-ratio"
       },
       "function_screen": {
-        "default": "mdi:monitor-off"
+        "default": "mdi:monitor"
       },
       "function_31": {
         "default": "mdi:equalizer"
@@ -74,7 +74,7 @@
         "default": "mdi:monitor-off"
       },
       "function_screen_on": {
-        "default": "mdi:monitor"
+        "default": "mdi:monitor-eye"
       },
       "function_43": {
         "default": "mdi:speaker"
@@ -86,7 +86,7 @@
         "default": "mdi:information-outline"
       },
       "function_wake": {
-        "default": "mdi:power"
+        "default": "mdi:power-on"
       },
       "function_blue": {
         "default": "mdi:circle"

@@ -93,6 +93,16 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             self.c.special.assert_awaited_once_with(number)
         self.c.command.assert_not_awaited()
 
+    async def test_fresh_button_defaults_with_mac(self):
+        buttons = []
+        entry = Mock(runtime_data=self.c, data={"mac": "02:00:00:00:00:01"})
+        await self.button.async_setup_entry(None, entry, buttons.extend)
+        self.assertEqual(len(buttons), 55)
+        disabled = {b.action for b in buttons if not b._attr_entity_registry_enabled_default}
+        self.assertEqual(len(disabled), 23)
+        self.assertIn(44, disabled)
+        self.assertNotIn(37, disabled)
+
     async def test_tv_toggle(self):
         buttons = []
         self.c.turn_on = AsyncMock()

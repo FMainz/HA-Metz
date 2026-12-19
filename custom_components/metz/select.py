@@ -10,7 +10,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class MetzInput(SourceEntity, SelectEntity):
     _attr_translation_key = "input_source"
-    _attr_icon = "mdi:video-input-hdmi"
+    _attr_icon = "mdi:import"
 
     def __init__(self, coordinator):
         super().__init__(coordinator)

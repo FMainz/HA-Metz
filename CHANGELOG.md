@@ -1,5 +1,15 @@
 # Versionsverlauf
 
+## 0.1.0 – 19. Dezember 2026
+
+Erste reguläre Veröffentlichung von HA-Metz für den Marketplace und HACS. Das Installationspaket heißt `ha-metz.zip`.
+
+- „OLED-Klartextdisplay ein/aus“ bezeichnet die kleine Anzeige für Uhrzeit oder Sendernamen unter dem Bildschirm.
+- Eigene Symbole unterscheiden die Tasten für den Fernseher und den Bildschirm sowie die Eingangsquelle und die AV-Anschlüsse.
+- Die Standardbelegung der Beta 2 bleibt erhalten. Bei einer Neueinrichtung mit MAC-Adresse sind 35 Entitäten aktiviert und 24 deaktiviert. Das Demo-Menü ist standardmäßig deaktiviert.
+
+Nach der Installation Home Assistant neu starten. Wer Beta 2 bereits eingerichtet hat, kann den bestehenden Eintrag weiterverwenden.
+
 ## 0.1.0-beta.2 – 19. Dezember 2026
 
 ### Neu in Home Assistant

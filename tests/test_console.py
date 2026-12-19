@@ -15,7 +15,7 @@ class ConsoleTest(unittest.TestCase):
         lines = [call.args[0] for call in output.call_args_list]
         self.assertEqual([int(line[:2]) for line in lines if "noch nicht" in line], [26, 27, 30, 32])
         self.assertIn("33  unbekannt (gesperrt)", lines)
-        self.assertIn("37  Statusanzeige ein/aus", lines)
+        self.assertIn("37  OLED-Klartextdisplay ein/aus", lines)
         with patch.object(m.native, "mecari") as send:
             for number in (33, 38, 40, 41, 42, 45, 46):
                 with self.assertRaises(m.MetzError):
