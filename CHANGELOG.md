@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.2.0-alpha.4 – 20. Dezember 2026
+
+- Beide EPG-Aktionen bieten einzelne, mehrere oder alle TV-Sender zur Auswahl an. Die Sender-ID bleibt für Skripte verfügbar.
+- Die Senderliste wird auch bei HDMI geladen. Hinweise zur Senderauswahl erscheinen auf Deutsch und Englisch.
+- Bei mehreren Sendern werden die Anfragen nacheinander ausgeführt.
+
 ## 0.2.0-alpha.3 – 20. Dezember 2026
 
 - Die Aktionen `metz.epg_details` und `metz.epg_schedule` liefern Sendungsbeschreibungen und bis zu 24 Stunden Programm auf Anfrage.

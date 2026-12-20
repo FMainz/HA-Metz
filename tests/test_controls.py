@@ -1,4 +1,5 @@
 """Check the direct controls with simulated Home Assistant base classes."""
+import asyncio
 import importlib
 import json
 from pathlib import Path
@@ -32,12 +33,17 @@ class BaseEntity:
         self.coordinator = coordinator
 
 
+class ValidationError(ValueError):
+    def __init__(self, message=None, **kwargs):
+        super().__init__(message or kwargs.get("translation_key"))
+
+
 class ControlsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         module = load_module()
         fake = types.SimpleNamespace(CoordinatorEntity=BaseEntity, HomeAssistantError=RuntimeError,
                                      ButtonEntity=object, SelectEntity=object, RemoteEntity=object,
-                                     ServiceValidationError=ValueError,
+                                     ServiceValidationError=ValidationError,
                                      NumberEntity=object, NumberMode=Mock(),
                                      MediaPlayerEntity=object, MediaPlayerEntityFeature=Features,
                                      MediaPlayerDeviceClass=Mock(),
@@ -59,6 +65,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             self.button = importlib.import_module("test_metz.button")
             self.select = importlib.import_module("test_metz.select")
         self.c = Mock(phase="on", command=AsyncMock(), async_request_refresh=AsyncMock())
+        self.c.epg_lock = asyncio.Lock()
         self.c.data = module.Status({0: "Metz-TV", 16: "HDMI 1 (Chromeplayer)", 20: "Cinch AV"}, 0, 0)
         self.source = self.select.MetzInput(self.c)
 
@@ -215,6 +222,36 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
                 self.c.programme = module.guide.Programme(289, name, slot, None, None)
                 self.assertEqual(player.media_channel, label)
                 self.assertEqual(player.media_title, name)
+
+    async def test_epg_selection(self):
+        player = self.player.MetzPlayer(self.c)
+        self.c._entry.entry_id = "tv"
+        self.c.tuner_active = False
+        self.c.guide.stations = {
+            90: ("Erste", 1, "TV", "TV"), 61: ("ZDF", 2, "TV", "TV"),
+            289: ("Radio", 1, "Radio", "Radio"),
+        }
+        player.hass = Mock()
+        run = player.hass.async_add_executor_job = AsyncMock(return_value={"station_id": 90})
+        data = await player.async_epg_details(stations=["tv:90"])
+        self.assertEqual(data["station_name"], "Erste")
+        for keys in (["tv:90", "tv:61", "tv:90"], ["all", "tv:90"]):
+            run.reset_mock()
+            run.side_effect = [self.player.MetzError("no EPG"), {"station_id": 61}]
+            data = await player.async_epg_schedule(stations=keys)
+            self.assertEqual([call.args[2] for call in run.await_args_list], [90, 61])
+            self.assertIn("error", data["stations"][0])
+            self.assertEqual(data["stations"][1]["station_name"], "ZDF")
+            self.assertEqual(data["remaining"], 0)
+        run.side_effect = TimeoutError("timeout")
+        data = await player.async_epg_details(stations=["all"])
+        self.assertEqual(data["remaining"], 1)
+        for keys in (["tv:289"], ["other:90"]):
+            with self.assertRaisesRegex(ValueError, "no_stations"):
+                await player.async_epg_details(stations=keys)
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            await player.async_epg_details(stations=["all"], station_id=61)
+        self.c.command.assert_not_awaited()
 
     async def test_epg_actions(self):
         player = self.player.MetzPlayer(self.c)

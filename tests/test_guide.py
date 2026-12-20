@@ -92,6 +92,29 @@ class GuideTest(unittest.TestCase):
 
 
 class BackgroundTest(unittest.IsolatedAsyncioTestCase):
+    async def test_hdmi_loads_choices_without_tuning(self):
+        m = load_module()
+        hass = Mock(data={}, config=Mock(language="de"))
+        hass.async_add_executor_job = AsyncMock(side_effect=lambda fn: fn())
+        entry = Mock(entry_id="tv", data={"host": "192.0.2.1"})
+        c = m.Coordinator(hass, entry)
+        c.phase = "on"
+        c.data = m.Status({}, 16, 0)
+        hass.data["metz"] = {"tv": c}
+        with patch.object(m.guide, "mecari") as api, patch.object(m.guide, "parse", return_value=[
+            ("TV", "TV 1", 1, 90, "Erste"), ("Radio", "Radio 1", 1, 289, "Radio")
+        ]):
+            await c._read_programme(0)
+            await c._read_programme(0)
+            api.get_station_list.assert_called_once()
+            api.get_station_id.assert_not_called()
+            api.tune_station.assert_not_called()
+        self.assertEqual(m.async_set_service_schema.call_count, 2)
+        for call in m.async_set_service_schema.call_args_list:
+            options = call.args[3]["fields"]["stations"]["selector"]["select"]["options"]
+            self.assertEqual(options, [{"label": "Alle TV-Sender", "value": "all"},
+                                       {"label": "1 · Erste", "value": "tv:90"}])
+
     async def test_delayed_response_does_not_block_control_or_replace_hdmi(self):
         m = load_module()
         entry = Mock(data={"host": "192.0.2.1"})

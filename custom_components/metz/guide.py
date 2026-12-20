@@ -65,10 +65,14 @@ class Guide:
         self.stations = stations
         self.reload_at = now + 3600
 
-    def read(self):
+    def refresh_stations(self):
         now = monotonic()
         if now >= self.reload_at:
             self._reload(now)
+
+    def read(self):
+        self.refresh_stations()
+        now = monotonic()
         try:
             uid = mecari.get_station_id(self.host)
         except _READ_ERRORS as exc:

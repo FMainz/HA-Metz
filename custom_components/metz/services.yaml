@@ -4,6 +4,14 @@ epg_details:
       integration: metz
       domain: media_player
   fields:
+    stations:
+      selector:
+        select:
+          multiple: true
+          mode: dropdown
+          options:
+            - label: All TV stations
+              value: all
     station_id:
       selector:
         number:
@@ -16,6 +24,14 @@ epg_schedule:
       integration: metz
       domain: media_player
   fields:
+    stations:
+      selector:
+        select:
+          multiple: true
+          mode: dropdown
+          options:
+            - label: All TV stations
+              value: all
     station_id:
       selector:
         number:

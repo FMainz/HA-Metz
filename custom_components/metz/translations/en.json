@@ -231,7 +231,11 @@
       "fields": {
         "station_id": {
           "name": "Station ID",
-          "description": "Internal station ID, not channel number. Leave blank for the main picture."
+          "description": "Use an internal ID instead of the station selection. With neither field set, the TV tuner uses the current station."
+        },
+        "stations": {
+          "name": "TV stations",
+          "description": "Choose one, several or all TV stations. All takes priority. For HDMI choose stations or specify a station ID."
         }
       }
     },
@@ -241,13 +245,31 @@
       "fields": {
         "station_id": {
           "name": "Station ID",
-          "description": "Internal station ID, not channel number. Leave blank for the main picture."
+          "description": "Use an internal ID instead of the station selection. With neither field set, the TV tuner uses the current station."
         },
         "hours": {
           "name": "Hours",
           "description": "Time window from now (1–24 hours)."
+        },
+        "stations": {
+          "name": "TV stations",
+          "description": "Choose one, several or all TV stations. All takes priority. For HDMI choose stations or specify a station ID."
         }
       }
+    }
+  },
+  "exceptions": {
+    "tv_off": {
+      "message": "Turn on the TV to request programme data."
+    },
+    "conflict": {
+      "message": "Use either the station selection or the station ID."
+    },
+    "choose_station": {
+      "message": "For an external input, select a station or enter a station ID."
+    },
+    "no_stations": {
+      "message": "No matching stations. Reload the page or enter a station ID."
     }
   }
 }

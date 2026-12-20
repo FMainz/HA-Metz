@@ -58,18 +58,52 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
             features |= Feature.NEXT_TRACK | Feature.PREVIOUS_TRACK | Feature.PLAY_MEDIA
         return features
 
-    async def async_epg_details(self, station_id=None):
-        return await self._query_epg(station_id, None)
+    async def async_epg_details(self, station_id=None, stations=None):
+        return await self._query_epg(station_id, None, stations)
 
-    async def async_epg_schedule(self, station_id=None, hours=6):
-        return await self._query_epg(station_id, hours)
+    async def async_epg_schedule(self, station_id=None, hours=6, stations=None):
+        return await self._query_epg(station_id, hours, stations)
 
-    async def _query_epg(self, station_id, hours):
+    async def _query_epg(self, station_id, hours, stations):
+        c = self.coordinator
+        if c.phase != "on":
+            raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
+        if stations and station_id is not None:
+            raise ServiceValidationError(translation_domain="metz", translation_key="conflict")
+        if not stations and station_id is None and not c.tuner_active:
+            raise ServiceValidationError(translation_domain="metz", translation_key="choose_station")
+        ids = [station_id]
+        if stations:
+            valid = {f"{c._entry.entry_id}:{uid}": uid
+                     for uid, row in c.guide.stations.items()
+                     if row[3] == "TV" and 1 <= uid <= 65535}
+            if "all" in stations:
+                ids = list(valid.values())
+            elif all(key in valid for key in stations):
+                ids = list(dict.fromkeys(valid[key] for key in stations))
+            else:
+                ids = []
+            if not ids:
+                raise ServiceValidationError(translation_domain="metz", translation_key="no_stations")
+        async with c.epg_lock:
+            if len(ids) == 1 and "all" not in (stations or []):
+                return await self._read_station(ids[0], hours)
+            results = []
+            for uid in ids:
+                if c.phase != "on":
+                    raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
+                try:
+                    results.append(await self._read_station(uid, hours))
+                except HomeAssistantError as exc:
+                    results.append({"station_id": uid, "error": str(exc)})
+                    if isinstance(exc.__cause__, OSError) or isinstance(
+                        getattr(exc.__cause__, "__cause__", None), OSError
+                    ):
+                        break
+            return {"stations": results, "remaining": len(ids) - len(results)}
+
+    async def _read_station(self, station_id, hours):
         coordinator = self.coordinator
-        if coordinator.phase != "on":
-            raise ServiceValidationError("Turn on the TV before requesting EPG data")
-        if station_id is None and not coordinator.tuner_active:
-            raise ServiceValidationError("Specify a station ID when using an external input")
         try:
             data = await self.hass.async_add_executor_job(
                 read_epg, coordinator.tv.host, station_id, hours

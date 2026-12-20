@@ -7,7 +7,7 @@ from functools import partial
 
 import voluptuous as vol
 from homeassistant.core import SupportsResponse
-from homeassistant.helpers.service import async_register_platform_entity_service
+from homeassistant.helpers.service import async_register_platform_entity_service, async_set_service_schema
 from homeassistant.const import Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -24,12 +24,40 @@ DOMAIN = "metz"
 PLATFORMS = [Platform.MEDIA_PLAYER, Platform.REMOTE, Platform.BUTTON, Platform.SELECT, Platform.NUMBER]
 
 
+def update_choices(hass):
+    """The HA action description is shared by all configured TVs."""
+    devices = hass.data.get(DOMAIN, {})
+    all_label = "Alle TV-Sender" if hass.config.language == "de" else "All TV stations"
+    options = [{"label": all_label, "value": "all"}]
+    for entry_id, coordinator in devices.items():
+        prefix = f"{coordinator.tv.host} · " if len(devices) > 1 else ""
+        for uid, (name, slot, _, kind) in coordinator.guide.stations.items():
+            if kind == "TV" and 1 <= uid <= 65535:
+                label = f"{slot} · {name}" if slot else f"{name} (ID {uid})"
+                options.append({"label": prefix + label, "value": f"{entry_id}:{uid}"})
+    for action in ("epg_details", "epg_schedule"):
+        fields = {
+            "stations": {"selector": {"select": {
+                "options": options, "multiple": True, "mode": "dropdown", "sort": False,
+            }}},
+            "station_id": {"selector": {"number": {"min": 1, "max": 65535, "mode": "box"}}},
+        }
+        if action == "epg_schedule":
+            fields["hours"] = {"default": 6, "selector": {
+                "number": {"min": 1, "max": 24, "mode": "box"}}}
+        async_set_service_schema(hass, DOMAIN, action, {
+            "target": {"entity": {"integration": DOMAIN, "domain": "media_player"}},
+            "fields": fields,
+        })
+
+
 class Coordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry):
         super().__init__(hass, logging.getLogger(__name__), name=DOMAIN,
                          config_entry=entry, update_interval=timedelta(seconds=15))
         self.tv = Client(entry.data["host"])
         self._entry = entry
+        self.epg_lock = asyncio.Lock()
         self.guide = Guide(self.tv.host)
         self.programme = None
         self._guide_task = None
@@ -135,7 +163,14 @@ class Coordinator(DataUpdateCoordinator):
 
     async def _read_programme(self, generation):
         # No SOAP lock while the optional TCP service is busy or unavailable.
-        result = await self.hass.async_add_executor_job(self.guide.read)
+        previous = self.guide.stations
+        if self.tuner_active:
+            result = await self.hass.async_add_executor_job(self.guide.read)
+        else:
+            await self.hass.async_add_executor_job(self.guide.refresh_stations)
+            result = None
+        if previous != self.guide.stations and self.hass.data.get(DOMAIN, {}).get(self._entry.entry_id) is self:
+            update_choices(self.hass)
         if generation == self._generation and self.tuner_active and result != self.programme:
             self.programme = result
             self.async_update_listeners()
@@ -144,7 +179,7 @@ class Coordinator(DataUpdateCoordinator):
         status = await self._poll_status()
         if self.phase == "on" and status.active != 0:
             self._clear_programme()
-        elif self.phase == "on" and (self._guide_task is None or self._guide_task.done()):
+        if self.phase == "on" and (status.active == 0 or monotonic() >= self.guide.reload_at) and (self._guide_task is None or self._guide_task.done()):
             self._guide_task = self._entry.async_create_background_task(
                 self.hass, self._read_programme(self._generation), "Metz programme guide"
             )
@@ -217,6 +252,7 @@ class Coordinator(DataUpdateCoordinator):
 async def async_setup(hass, config):
     for action in ("epg_details", "epg_schedule"):
         schema = {vol.Optional("station_id"): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535))}
+        schema[vol.Optional("stations")] = [str]
         if action == "epg_schedule":
             schema[vol.Optional("hours", default=6)] = vol.All(vol.Coerce(int), vol.Range(min=1, max=24))
         async_register_platform_entity_service(
@@ -235,8 +271,14 @@ async def async_setup_entry(hass, entry):
         await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    update_choices(hass)
     return True
 
 
 async def async_unload_entry(hass, entry):
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        update_choices(hass)
+    return unloaded

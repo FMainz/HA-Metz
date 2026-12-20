@@ -130,7 +130,11 @@ Unter **Entwicklerwerkzeuge → Zustände** findest du beim Media Player je nach
 
 ### EPG auf Anfrage
 
-Wähle unter **Entwicklerwerkzeuge → Aktionen** den Metz Media Player als Ziel. Beide Aktionen lesen nur Daten vom eingeschalteten Fernseher. Sie öffnen kein Menü. Ohne `station_id` wird der Sender des Hauptbilds im TV-Betrieb abgefragt. Für einen anderen Sender verwende dessen interne `station_id` aus den Attributen des Media Players. Die Zuordnung zum Programmplatz hängt vom Gerät ab.
+Wähle unter **Entwicklerwerkzeuge → Aktionen** den Metz Media Player als Ziel. Beide Aktionen lesen nur Daten vom eingeschalteten Fernseher. Sie öffnen kein Menü. Im Feld **TV-Sender** lassen sich ein oder mehrere Sender nach Namen auswählen. **Alle TV-Sender** hat Vorrang und umfasst alle eindeutigen TV-Sender der eingelesenen Listen. Die Senderliste wird auch bei HDMI geladen. Falls die Auswahl nach dem Start noch leer ist, lade die HA-Seite nach dem Einlesen neu.
+
+Alternativ kannst du die interne `station_id` eingeben. Verwende nur eines der beiden Felder. Ohne Auswahl gilt im TV-Betrieb der Sender des Hauptbilds. Bei HDMI ist eine Auswahl oder ID erforderlich.
+
+Bei Einzelauswahl bleibt das bisherige Antwortformat erhalten. Mehrfachauswahl und „Alle“ liefern pro Gerät eine Liste `stations` mit Ergebnissen oder Fehlern je Sender und die Anzahl `remaining` der nicht abgefragten Sender. Die Abfragen laufen nacheinander. Bei vielen Sendern kann die Antwort groß werden und lange dauern. Teste zunächst mit wenigen Sendern und einem kurzen Zeitraum.
 
 - `metz.epg_details` liefert `current` und `next` mit Titel, Dauer in Minuten, Kurztext und Langtext. Der nächste Beginn ist eine Schätzung.
 - `metz.epg_schedule` liefert `events` für 1 bis 24 Stunden ab jetzt (Standard 6). Die laufende Sendung behält ihre ursprüngliche Startzeit.
@@ -148,7 +152,7 @@ sequence:
     response_variable: epg
 ```
 
-Die Antwort ist nach Entitäts-ID gegliedert. Eine Sendung enthält `event_id`, `start`, `end`, `title`, `short` und `long`. Zeitangaben sind in UTC. Bei fehlenden EPG-Daten kann der Fernseher die Anfrage ablehnen. Der Abruf bei aktivem HDMI-Eingang mit expliziter Sender-ID ist noch am Gerät zu prüfen.
+Die Antwort ist nach Entitäts-ID gegliedert. Eine Sendung enthält `event_id`, `start`, `end`, `title`, `short` und `long`. Zeitangaben sind in UTC. Bei fehlenden EPG-Daten kann der Fernseher die Anfrage ablehnen.
 
 ## Sonderfunktionen
 

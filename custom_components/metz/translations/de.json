@@ -231,7 +231,11 @@
       "fields": {
         "station_id": {
           "name": "Sender-ID",
-          "description": "Interne Sender-ID, z. B. 61 für Programmplatz 2 bei entsprechender Belegung. Leer lassen für das Hauptbild."
+          "description": "Alternativ zur Senderauswahl eine interne ID eingeben. Ohne Auswahl oder ID gilt im TV-Betrieb das Hauptbild."
+        },
+        "stations": {
+          "name": "TV-Sender",
+          "description": "Einen, mehrere oder alle TV-Sender auswählen. Alle hat Vorrang. Bei HDMI ist eine Auswahl oder eine Sender-ID erforderlich."
         }
       }
     },
@@ -241,13 +245,31 @@
       "fields": {
         "station_id": {
           "name": "Sender-ID",
-          "description": "Interne Sender-ID, z. B. 61 für Programmplatz 2 bei entsprechender Belegung. Leer lassen für das Hauptbild."
+          "description": "Alternativ zur Senderauswahl eine interne ID eingeben. Ohne Auswahl oder ID gilt im TV-Betrieb das Hauptbild."
         },
         "hours": {
           "name": "Stunden",
           "description": "Zeitraum ab jetzt (1–24 Stunden)."
+        },
+        "stations": {
+          "name": "TV-Sender",
+          "description": "Einen, mehrere oder alle TV-Sender auswählen. Alle hat Vorrang. Bei HDMI ist eine Auswahl oder eine Sender-ID erforderlich."
         }
       }
+    }
+  },
+  "exceptions": {
+    "tv_off": {
+      "message": "Schalte den Fernseher für die EPG-Abfrage ein."
+    },
+    "conflict": {
+      "message": "Verwende entweder die Senderauswahl oder die Sender-ID."
+    },
+    "choose_station": {
+      "message": "Wähle bei einem externen Eingang einen Sender aus oder gib eine Sender-ID an."
+    },
+    "no_stations": {
+      "message": "Keine passende Senderliste. Lade die Seite neu oder verwende die Sender-ID."
     }
   }
 }
