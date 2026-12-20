@@ -1,5 +1,10 @@
 # Versionsverlauf
 
+## 0.2.0-alpha.6 – 20. Dezember 2026
+
+- Bild-in-Bild, Videotext, F1 bis F3, Home und Portal sind als eigene Tasten standardmäßig aktiviert.
+- Beide EPG-Aktionen zeigen den Schalter „Nur Sender mit EPG-Daten“ direkt an. Er ist standardmäßig ausgeschaltet.
+
 ## 0.2.0-alpha.5 – 20. Dezember 2026
 
 - Mehrfachabfragen im EPG liefern eine Zusammenfassung. „Nur Sender mit EPG-Daten“ blendet leere Ergebnisse und Fehler aus.

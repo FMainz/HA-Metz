@@ -126,6 +126,10 @@ class BackgroundTest(unittest.IsolatedAsyncioTestCase):
             api.tune_station.assert_not_called()
         self.assertEqual(m.async_set_service_schema.call_count, 2)
         for call in m.async_set_service_schema.call_args_list:
+            field = call.args[3]["fields"]["only_with_data"]
+            self.assertIs(field["required"], True)
+            self.assertIs(field["default"], False)
+            self.assertEqual(field["selector"], {"boolean": {}})
             options = call.args[3]["fields"]["stations"]["selector"]["select"]["options"]
             self.assertEqual(options, [{"label": "Alle TV-Sender", "value": "all"},
                                        {"label": "1 · Erste", "value": "tv:90"}])

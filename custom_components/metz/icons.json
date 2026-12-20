@@ -46,6 +46,27 @@
       "function_right": {
         "default": "mdi:arrow-right"
       },
+      "function_pip": {
+        "default": "mdi:monitor-multiple"
+      },
+      "function_text": {
+        "default": "mdi:text-box-outline"
+      },
+      "function_f1": {
+        "default": "mdi:numeric-1-box-outline"
+      },
+      "function_f2": {
+        "default": "mdi:numeric-2-box-outline"
+      },
+      "function_f3": {
+        "default": "mdi:numeric-3-box-outline"
+      },
+      "function_home": {
+        "default": "mdi:home"
+      },
+      "function_portal": {
+        "default": "mdi:web"
+      },
       "function_play": {
         "default": "mdi:play"
       },

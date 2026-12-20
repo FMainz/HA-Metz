@@ -22,6 +22,7 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Automatische Einschaltzeit | Öffnet die Einstellungen für Einschaltzeit und Wiederholung. | Deaktiviert |
 | AV-Anschlüsse | Öffnet die Auswahl der HDMI- und Cinch-Anschlüsse. | Aktiviert |
 | Bedienungsanleitung | Öffnet die Anleitung wie die Taste `help`. Zurück oder Exit schließt sie auch auf Unterseiten. | Aktiviert |
+| Bild-in-Bild (PiP) | Wechselt zwischen kleinem Zweitbild, zwei Bildern nebeneinander und Einzelbild. | Aktiviert |
 | Bildeinstellungen | Öffnet das Menü für Helligkeit, Bildprofil und weitere Bildeinstellungen. | Aktiviert |
 | Bildformat | Öffnet die Auswahl für das Bildformat, etwa Automatik, Vollbild oder 4:3. | Aktiviert |
 | Bildschirm aus | Schaltet nur das Bild aus. Der Ton läuft weiter. | Deaktiviert |
@@ -37,12 +38,16 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Eingangsquelle | Zeigt die aktive Quelle an und wechselt zwischen Metz-TV und den verfügbaren externen Eingängen. | Aktiviert |
 | Einschalten | Schaltet den Fernseher per Wake-on-LAN ein. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Deaktiviert |
 | Equalizer | Öffnet den Equalizer zur Einstellung der einzelnen Frequenzbänder. | Aktiviert |
+| F1 | Ruft die am Fernseher für F1 hinterlegte Funktion auf. | Aktiviert |
+| F2 | Ruft die am Fernseher für F2 hinterlegte Funktion auf. | Aktiviert |
+| F3 | Ruft die am Fernseher für F3 hinterlegte Funktion auf. | Aktiviert |
 | Farbtaste Blau | Ruft die im aktuellen Menü blau markierte Funktion auf. | Aktiviert |
 | Farbtaste Gelb | Ruft die im aktuellen Menü gelb markierte Funktion auf. | Aktiviert |
 | Farbtaste Grün | Ruft die im aktuellen Menü grün markierte Funktion auf. | Aktiviert |
 | Farbtaste Rot | Ruft die im aktuellen Menü rot markierte Funktion auf. | Aktiviert |
 | Fernseher ein/aus | Schaltet den Fernseher ein oder versetzt ihn in den Standby. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Aktiviert |
 | Fernsteuerung | Sendet einzelne Tasten oder Tastenfolgen aus Automatisierungen und Skripten. | Deaktiviert |
+| Home | Sendet die Home-Taste. | Aktiviert |
 | Internetradio | Öffnet die Senderauswahl des Internetradios. | Aktiviert |
 | Kindersicherung | Öffnet das Menü der Kindersicherung. | Deaktiviert |
 | Lauter | Erhöht die Lautstärke um eine Stufe. | Aktiviert |
@@ -63,6 +68,7 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | OK | Bestätigt die aktuelle Auswahl. | Aktiviert |
 | OLED-Klartextdisplay ein/aus | Schaltet die kleine OLED-Anzeige für Uhrzeit oder Sendernamen unterhalb des Bildschirms ein oder aus. Das Fernsehbild bleibt unverändert. | Aktiviert |
 | Pause | Pausiert die Archivwiedergabe oder setzt sie fort. | Aktiviert |
+| Portal | Sendet die Portal-Taste. | Aktiviert |
 | Programmspeicherplatz | Zeigt den ermittelten Programmplatz und wählt bei „Metz-TV“ einen Sender über seine Nummer (1–9999). | Aktiviert |
 | Programmübersicht (EPG) | Öffnet die elektronische Programmzeitschrift auf dem Fernseher. | Aktiviert |
 | Rückwärts | Spult während der Wiedergabe zurück. | Aktiviert |
@@ -74,6 +80,7 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | TV-Betrieb | Wechselt zurück zum zuletzt gesehenen TV-Sender. | Aktiviert |
 | Untertitel | Öffnet kurz die Auswahl für Sprache oder „Aus“. | Aktiviert |
 | USB-Gerät abmelden | Öffnet den Abmeldedialog. Ohne USB-Gerät lässt sich der Hinweis mit OK oder Exit schließen. | Deaktiviert |
+| Videotext | Schaltet den Videotext ein oder aus. | Aktiviert |
 | Vorheriger Sender | Wechselt bei „Metz-TV“ zum vorherigen Sender. | Aktiviert |
 | Vorwärts | Spult während der Wiedergabe vor. | Aktiviert |
 | Wiedergabe | Sendet die Wiedergabetaste. | Aktiviert |
@@ -93,6 +100,9 @@ Die Spalte „Standard“ gilt bei der ersten Einrichtung. Bereits gespeicherte 
 > Die MAC-Adresse findest du unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**.
 >
 > Zum Einschalten über Home Assistant muss Wake-on-LAN am Fernseher aktiviert sein. Die Einstellung findest du unter **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**.
+
+> [!TIP]
+> Wenn nach einem Update und dem Neustart von Home Assistant noch alte Symbole oder Beschriftungen erscheinen, lade die Seite in Firefox mit **Strg + Umschalt + R** neu.
 
 ## Manuelle Installation (Alternative)
 

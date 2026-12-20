@@ -37,7 +37,9 @@ def update_choices(hass):
                 options.append({"label": prefix + label, "value": f"{entry_id}:{uid}"})
     for action in ("epg_details", "epg_schedule"):
         fields = {
-            "only_with_data": {"selector": {"boolean": {}}},
+            # A required UI field avoids the second enable checkbox.
+            # The service schema still accepts existing calls without this flag.
+            "only_with_data": {"required": True, "default": False, "selector": {"boolean": {}}},
             "stations": {"selector": {"select": {
                 "options": options, "multiple": True, "mode": "dropdown", "sort": False,
             }}},

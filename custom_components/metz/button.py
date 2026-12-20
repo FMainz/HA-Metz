@@ -17,6 +17,7 @@ OPTIONAL_FUNCTIONS = (1, 2, 3, 8, 12, 13, 14, 19, 22, 24, 25, 26, 27, 43, 44)
 COLOR_KEYS = ("red", "green", "yellow", "blue")
 KEY_ACTIONS = (
     *COLOR_KEYS,
+    "pip", "text", "f1", "f2", "f3", "home", "portal",
     "play", "pause", "stop", "record", "rewind", "forward",
     "mute", "ch_up", "ch_down", "vol_up", "vol_down",
     "epg", "menu", "up", "down", "left", "right", "ok", "back", "exit",

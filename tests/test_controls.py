@@ -78,11 +78,14 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             await button.async_press()
             self.c.command.assert_awaited_with(self.c.tv.key, key)
 
-    async def test_playback_buttons(self):
+    async def test_remote_buttons(self):
         buttons = []
         await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
         indexed = {button.action: button for button in buttons}
-        for key in ("play", "pause", "pause", "stop", "record", "rewind", "forward"):
+        for key in (
+            "play", "pause", "stop", "record", "rewind", "forward",
+            "pip", "text", "f1", "f2", "f3", "home", "portal",
+        ):
             with self.subTest(key=key):
                 self.c.command.reset_mock()
                 self.assertTrue(indexed[key]._attr_entity_registry_enabled_default)
@@ -100,7 +103,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         root = Path(__file__).resolve().parents[1] / "custom_components/metz"
         for file in ("translations/de.json", "translations/en.json", "icons.json"):
             labels = json.loads((root / file).read_text(encoding="utf-8"))["entity"]["button"]
-            for button in indexed.values():
+            for button in buttons:
                 label = labels[button._attr_translation_key]
                 self.assertTrue(label["default" if file == "icons.json" else "name"])
         for number, button in indexed.items():
@@ -115,7 +118,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         buttons = []
         entry = Mock(runtime_data=self.c, data={"mac": "02:00:00:00:00:01"})
         await self.button.async_setup_entry(None, entry, buttons.extend)
-        self.assertEqual(len(buttons), 61)
+        self.assertEqual(len(buttons), 68)
         disabled = {b.action for b in buttons if not b._attr_entity_registry_enabled_default}
         self.assertEqual(len(disabled), 19)
         self.assertIn(44, disabled)

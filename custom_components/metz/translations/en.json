@@ -45,6 +45,27 @@
       "function_mute": {
         "name": "Mute"
       },
+      "function_pip": {
+        "name": "Picture-in-picture (PiP)"
+      },
+      "function_text": {
+        "name": "Teletext"
+      },
+      "function_f1": {
+        "name": "F1"
+      },
+      "function_f2": {
+        "name": "F2"
+      },
+      "function_f3": {
+        "name": "F3"
+      },
+      "function_home": {
+        "name": "Home"
+      },
+      "function_portal": {
+        "name": "Portal"
+      },
       "function_play": {
         "name": "Play"
       },

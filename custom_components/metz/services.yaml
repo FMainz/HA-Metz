@@ -13,6 +13,8 @@ epg_details:
             - label: All TV stations
               value: all
     only_with_data:
+      required: true
+      default: false
       selector:
         boolean: {}
     station_id:
@@ -36,6 +38,8 @@ epg_schedule:
             - label: All TV stations
               value: all
     only_with_data:
+      required: true
+      default: false
       selector:
         boolean: {}
     station_id:
