@@ -5,7 +5,7 @@ from homeassistant.components.media_player import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .client import MetzError
-from .guide import read_epg
+from .guide import read_epg, read_timers
 
 from .sources import SourceEntity
 
@@ -58,13 +58,22 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
             features |= Feature.NEXT_TRACK | Feature.PREVIOUS_TRACK | Feature.PLAY_MEDIA
         return features
 
-    async def async_epg_details(self, station_id=None, stations=None):
-        return await self._query_epg(station_id, None, stations)
+    async def async_get_timers(self):
+        c = self.coordinator
+        if c.phase != "on":
+            raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
+        try:
+            return await self.hass.async_add_executor_job(read_timers, c.tv.host)
+        except (MetzError, OSError, ValueError) as exc:
+            raise HomeAssistantError(f"Timer: {exc}") from exc
 
-    async def async_epg_schedule(self, station_id=None, hours=6, stations=None):
-        return await self._query_epg(station_id, hours, stations)
+    async def async_epg_details(self, station_id=None, stations=None, only_with_data=False):
+        return await self._query_epg(station_id, None, stations, only_with_data)
 
-    async def _query_epg(self, station_id, hours, stations):
+    async def async_epg_schedule(self, station_id=None, hours=6, stations=None, only_with_data=False):
+        return await self._query_epg(station_id, hours, stations, only_with_data)
+
+    async def _query_epg(self, station_id, hours, stations, only_with_data):
         c = self.coordinator
         if c.phase != "on":
             raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
@@ -89,28 +98,52 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
             if len(ids) == 1 and "all" not in (stations or []):
                 return await self._read_station(ids[0], hours)
             results = []
+            successful = failed = empty = 0
             for uid in ids:
                 if c.phase != "on":
-                    raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
+                    break
                 try:
-                    results.append(await self._read_station(uid, hours))
+                    data = await self._read_station(uid, hours)
                 except HomeAssistantError as exc:
-                    results.append({"station_id": uid, "error": str(exc)})
-                    if isinstance(exc.__cause__, OSError) or isinstance(
-                        getattr(exc.__cause__, "__cause__", None), OSError
+                    failed += 1
+                    cause = exc.__cause__
+                    if not only_with_data:
+                        results.append(self._with_station({
+                            "station_id": uid, "error": str(cause or exc),
+                        }))
+                    if isinstance(cause, OSError) or isinstance(
+                        getattr(cause, "__cause__", None), OSError
                     ):
                         break
-            return {"stations": results, "remaining": len(ids) - len(results)}
+                    continue
+                has_data = bool(data.get("events")) if hours is not None else any(
+                    data[key].get(field) for key in ("current", "next")
+                    for field in ("title", "short", "long")
+                )
+                if has_data:
+                    successful += 1
+                else:
+                    empty += 1
+                if has_data or not only_with_data:
+                    results.append(data)
+            return {
+                "summary": {"requested": len(ids), "with_data": successful,
+                            "empty": empty, "failed": failed},
+                "remaining": len(ids) - successful - empty - failed,
+                "stations": results,
+            }
 
     async def _read_station(self, station_id, hours):
-        coordinator = self.coordinator
         try:
             data = await self.hass.async_add_executor_job(
-                read_epg, coordinator.tv.host, station_id, hours
+                read_epg, self.coordinator.tv.host, station_id, hours
             )
         except (MetzError, OSError, ValueError) as exc:
-            raise HomeAssistantError(f"EPG: {exc}") from exc
-        station = coordinator.guide.stations.get(data["station_id"])
+            raise HomeAssistantError(str(exc)) from exc
+        return self._with_station(data)
+
+    def _with_station(self, data):
+        station = self.coordinator.guide.stations.get(data["station_id"])
         if station:
             data["station_name"] = station[0]
             if station[1] is not None:

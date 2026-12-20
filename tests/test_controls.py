@@ -240,7 +240,9 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             run.side_effect = [self.player.MetzError("no EPG"), {"station_id": 61}]
             data = await player.async_epg_schedule(stations=keys)
             self.assertEqual([call.args[2] for call in run.await_args_list], [90, 61])
-            self.assertIn("error", data["stations"][0])
+            self.assertEqual(data["stations"][0], {
+                "station_id": 90, "error": "no EPG", "station_name": "Erste", "channel_number": 1,
+            })
             self.assertEqual(data["stations"][1]["station_name"], "ZDF")
             self.assertEqual(data["remaining"], 0)
         run.side_effect = TimeoutError("timeout")
@@ -252,6 +254,46 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "conflict"):
             await player.async_epg_details(stations=["all"], station_id=61)
         self.c.command.assert_not_awaited()
+
+    async def test_filtered_summary(self):
+        player = self.player.MetzPlayer(self.c)
+        self.c.guide.stations = {i: (str(i), i, "TV", "TV") for i in range(1, 4)}
+        player.hass = Mock()
+        player.hass.async_add_executor_job = AsyncMock(side_effect=[
+            self.player.MetzError("01 ff"), {"station_id": 2, "events": []},
+            {"station_id": 3, "events": [{"title": "Test"}]},
+        ])
+        result = await player.async_epg_schedule(stations=["all"], only_with_data=True)
+        self.assertEqual(result["summary"], {"requested": 3, "with_data": 1, "empty": 1, "failed": 1})
+        self.assertEqual(result["remaining"], 0)
+        self.assertEqual([row["station_id"] for row in result["stations"]], [3])
+
+    async def test_details_filter(self):
+        player = self.player.MetzPlayer(self.c)
+        self.c.guide.stations = {90: ("Erste", 1, "TV", "TV")}
+        player.hass = Mock()
+        player.hass.async_add_executor_job = AsyncMock(return_value={
+            "station_id": 90, "current": {}, "next": {"title": "Wetter"},
+        })
+        result = await player.async_epg_details(stations=["all"], only_with_data=True)
+        self.assertEqual(result["summary"]["with_data"], 1)
+        self.assertEqual(result["stations"][0]["next"]["title"], "Wetter")
+
+    async def test_timer_action(self):
+        player = self.player.MetzPlayer(self.c)
+        player.hass = Mock()
+        run = player.hass.async_add_executor_job = AsyncMock(return_value={"count": 0, "timers": []})
+        self.c.tuner_active = False
+        self.assertEqual(await player.async_get_timers(), {"count": 0, "timers": []})
+        run.assert_awaited_once_with(self.player.read_timers, self.c.tv.host)
+        self.c.command.assert_not_awaited()
+        run.side_effect = TimeoutError("timeout")
+        with self.assertRaisesRegex(RuntimeError, "timeout"):
+            await player.async_get_timers()
+        self.c.phase = "off"
+        with self.assertRaisesRegex(ValueError, "tv_off"):
+            await player.async_get_timers()
+        self.assertEqual(run.await_count, 2)
 
     async def test_epg_actions(self):
         player = self.player.MetzPlayer(self.c)

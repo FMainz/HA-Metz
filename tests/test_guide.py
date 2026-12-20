@@ -25,6 +25,21 @@ class GuideTest(unittest.TestCase):
         self.enterContext(patch.multiple(self.m.guide, mecari=self.api, parse=self.parse,
                                          monotonic=self.clock, time=self.wall))
 
+    def test_timer_window(self):
+        self.api.get_timers.return_value = [
+            self.m.mecari.TimerEntry(123, 42, 1000, 1600, 1, "", bytes(8), "Ärzte", "Folge 1")
+        ]
+        for when, state in ((999, "scheduled"), (1000, "in_window"), (1600, "elapsed")):
+            self.wall.return_value = when
+            response = self.m.guide.read_timers("tv")
+            self.assertEqual(response["count"], 1)
+            self.assertEqual(response["timers"][0], dict(
+                timer_id=123, event_id=42, start="1970-01-01T00:16:40+00:00",
+                end="1970-01-01T00:26:40+00:00", title="Ärzte", short="Folge 1",
+                channel_number=1, window_state=state))
+        self.api.get_timers.return_value = []
+        self.assertEqual(self.m.guide.read_timers("tv"), {"count": 0, "timers": []})
+
     def test_details_main_picture(self):
         self.api.get_epg_details.return_value = self.m.mecari.EpgDetails("Ä", "Lang", "B", "Text")
         result = self.m.guide.read_epg("tv")

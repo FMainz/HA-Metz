@@ -133,3 +133,23 @@ def read_epg(host, station_id=None, hours=None):
         for e in events
     ]
     return result
+
+
+def read_timers(host):
+    """Report the scheduled interval, never infer recorder activity."""
+    timers = mecari.get_timers(host)
+    now = time()
+    entries = []
+    for timer in timers:
+        if now < timer.start:
+            state = "scheduled"
+        elif now < timer.end:
+            state = "in_window"
+        else:
+            state = "elapsed"
+        entries.append(dict(
+            timer_id=timer.timer_id, event_id=timer.event_id,
+            channel_number=timer.program, title=timer.title, short=timer.short,
+            start=_utc(timer.start), end=_utc(timer.end), window_state=state,
+        ))
+    return {"count": len(entries), "timers": entries}

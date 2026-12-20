@@ -236,6 +236,10 @@
         "stations": {
           "name": "TV-Sender",
           "description": "Einen, mehrere oder alle TV-Sender auswählen. Alle hat Vorrang. Bei HDMI ist eine Auswahl oder eine Sender-ID erforderlich."
+        },
+        "only_with_data": {
+          "name": "Nur Sender mit EPG-Daten",
+          "description": "Bei mehreren oder allen Sendern leere Ergebnisse und Fehler ausblenden. Die Zusammenfassung zählt sie weiterhin."
         }
       }
     },
@@ -254,13 +258,21 @@
         "stations": {
           "name": "TV-Sender",
           "description": "Einen, mehrere oder alle TV-Sender auswählen. Alle hat Vorrang. Bei HDMI ist eine Auswahl oder eine Sender-ID erforderlich."
+        },
+        "only_with_data": {
+          "name": "Nur Sender mit EPG-Daten",
+          "description": "Bei mehreren oder allen Sendern leere Ergebnisse und Fehler ausblenden. Die Zusammenfassung zählt sie weiterhin."
         }
       }
+    },
+    "get_timers": {
+      "name": "Aufnahmetimer auslesen",
+      "description": "Liest die Timerliste, ohne ein Menü zu öffnen. Das Zeitfenster bestätigt keine laufende Aufnahme."
     }
   },
   "exceptions": {
     "tv_off": {
-      "message": "Schalte den Fernseher für die EPG-Abfrage ein."
+      "message": "Schalte den Fernseher für die Abfrage ein."
     },
     "conflict": {
       "message": "Verwende entweder die Senderauswahl oder die Sender-ID."

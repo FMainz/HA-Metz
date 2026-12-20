@@ -154,6 +154,20 @@ sequence:
 
 Die Antwort ist nach Entitäts-ID gegliedert. Eine Sendung enthält `event_id`, `start`, `end`, `title`, `short` und `long`. Zeitangaben sind in UTC. Bei fehlenden EPG-Daten kann der Fernseher die Anfrage ablehnen.
 
+**Nur Sender mit EPG-Daten** (`only_with_data: true`) blendet bei Mehrfachauswahl und „Alle“ Fehler und leere Einträge aus. Die Anzahl der Abfragen bleibt gleich. Die Zusammenfassung `summary` enthält `requested` (angefordert), `with_data` (mit Programmdaten), `empty` (erfolgreich, aber leer) und `failed` (fehlgeschlagen). Zusammen mit `remaining` ergeben die letzten drei Werte die angeforderte Anzahl. Bei Fehlern bleiben Sendername und Programmplatz sichtbar, soweit bekannt. Der TV-Status `01 ff` zählt beim EPG als Fehler, da seine Ursache unklar ist.
+
+### Aufnahmetimer auslesen
+
+Unter **Entwicklerwerkzeuge → Aktionen → Aufnahmetimer auslesen** den Metz Media Player als Ziel wählen. Die Aktion `metz.get_timers` fragt den eingeschalteten Fernseher einmalig ab. Sie öffnet kein Menü und verändert keine Timer. Die Taste „Aufnahmetimer“ öffnet weiterhin das Menü am Gerät.
+
+Die Antwort pro Media Player enthält `count` und die nach Beginn sortierte Liste `timers`. Jeder Eintrag enthält `timer_id`, `event_id`, `channel_number` (Programmplatz), `title`, `short`, `start` und `end` in UTC. `window_state` vergleicht die aktuelle Uhrzeit mit dem Timerzeitraum.
+
+- `scheduled` – Beginn liegt in der Zukunft.
+- `in_window` – Beginn erreicht, Ende noch offen. Ob die Aufnahme tatsächlich läuft, lässt sich daraus nicht ableiten.
+- `elapsed` – Ende erreicht.
+
+Beim Topas mit Firmware V2.33A wird die reine Timerantwort `01 ff` als leere Liste behandelt. Ein Verbindungsfehler wird als Fehler gemeldet.
+
 ## Sonderfunktionen
 
 Die optionale Diagnose „Sonderfunktionen abfragen“ liest die verfügbaren Funktionen aus. Unter **Entwicklerwerkzeuge → Zustände** findest du beim Button die Anzahl (`function_count`), alle IDs (`function_ids`) und die noch unbekannten IDs (`unknown_ids`).

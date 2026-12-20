@@ -37,6 +37,7 @@ def update_choices(hass):
                 options.append({"label": prefix + label, "value": f"{entry_id}:{uid}"})
     for action in ("epg_details", "epg_schedule"):
         fields = {
+            "only_with_data": {"selector": {"boolean": {}}},
             "stations": {"selector": {"select": {
                 "options": options, "multiple": True, "mode": "dropdown", "sort": False,
             }}},
@@ -253,12 +254,17 @@ async def async_setup(hass, config):
     for action in ("epg_details", "epg_schedule"):
         schema = {vol.Optional("station_id"): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535))}
         schema[vol.Optional("stations")] = [str]
+        schema[vol.Optional("only_with_data", default=False)] = bool
         if action == "epg_schedule":
             schema[vol.Optional("hours", default=6)] = vol.All(vol.Coerce(int), vol.Range(min=1, max=24))
         async_register_platform_entity_service(
             hass, DOMAIN, action, entity_domain="media_player",
             schema=schema, func=f"async_{action}", supports_response=SupportsResponse.ONLY,
         )
+    async_register_platform_entity_service(
+        hass, DOMAIN, "get_timers", entity_domain="media_player",
+        schema={}, func="async_get_timers", supports_response=SupportsResponse.ONLY,
+    )
     return True
 
 

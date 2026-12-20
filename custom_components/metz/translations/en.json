@@ -236,6 +236,10 @@
         "stations": {
           "name": "TV stations",
           "description": "Choose one, several or all TV stations. All takes priority. For HDMI choose stations or specify a station ID."
+        },
+        "only_with_data": {
+          "name": "Only stations with EPG data",
+          "description": "Hide empty results and errors for multiple or all stations. Counts remain in the summary."
         }
       }
     },
@@ -254,13 +258,21 @@
         "stations": {
           "name": "TV stations",
           "description": "Choose one, several or all TV stations. All takes priority. For HDMI choose stations or specify a station ID."
+        },
+        "only_with_data": {
+          "name": "Only stations with EPG data",
+          "description": "Hide empty results and errors for multiple or all stations. Counts remain in the summary."
         }
       }
+    },
+    "get_timers": {
+      "name": "Read recording timers",
+      "description": "Read timers without opening a menu. The time window does not confirm recording activity."
     }
   },
   "exceptions": {
     "tv_off": {
-      "message": "Turn on the TV to request programme data."
+      "message": "Turn on the TV before requesting data."
     },
     "conflict": {
       "message": "Use either the station selection or the station ID."

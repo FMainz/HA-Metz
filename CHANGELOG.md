@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.2.0-alpha.5 – 20. Dezember 2026
+
+- Mehrfachabfragen im EPG liefern eine Zusammenfassung. „Nur Sender mit EPG-Daten“ blendet leere Ergebnisse und Fehler aus.
+- Bei EPG-Fehlern erscheinen Sendername und Programmplatz, soweit bekannt.
+- Die Aktion `metz.get_timers` liest Aufnahmetimer ohne Menüeinblendung aus. Der Zeitstatus bestätigt keine laufende Aufnahme.
+
 ## 0.2.0-alpha.4 – 20. Dezember 2026
 
 - Beide EPG-Aktionen bieten einzelne, mehrere oder alle TV-Sender zur Auswahl an. Die Sender-ID bleibt für Skripte verfügbar.
