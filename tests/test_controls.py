@@ -46,7 +46,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         with patch.dict(sys.modules, {
             "test_metz.client": module.client, "homeassistant.components.remote": fake,
             "homeassistant.const": types.SimpleNamespace(EntityCategory=types.SimpleNamespace(DIAGNOSTIC="diagnostic")),
-            "test_metz": module, "test_metz.mecari": module.mecari,
+            "test_metz": module, "test_metz.guide": module.guide, "test_metz.mecari": module.mecari,
             "homeassistant.helpers.update_coordinator": fake,
             "homeassistant.exceptions": fake, "homeassistant.components.select": fake,
             "homeassistant.components.button": fake,
@@ -70,6 +70,17 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             button = next(b for b in buttons if b.action == key)
             await button.async_press()
             self.c.command.assert_awaited_with(self.c.tv.key, key)
+
+    async def test_playback_buttons(self):
+        buttons = []
+        await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
+        indexed = {button.action: button for button in buttons}
+        for key in ("play", "pause", "pause", "stop", "record", "rewind", "forward"):
+            with self.subTest(key=key):
+                self.c.command.reset_mock()
+                self.assertTrue(indexed[key]._attr_entity_registry_enabled_default)
+                await indexed[key].async_press()
+                self.c.command.assert_awaited_once_with(self.c.tv.key, key)
 
     async def test_special_buttons(self):
         buttons = []
@@ -97,9 +108,9 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         buttons = []
         entry = Mock(runtime_data=self.c, data={"mac": "02:00:00:00:00:01"})
         await self.button.async_setup_entry(None, entry, buttons.extend)
-        self.assertEqual(len(buttons), 55)
+        self.assertEqual(len(buttons), 61)
         disabled = {b.action for b in buttons if not b._attr_entity_registry_enabled_default}
-        self.assertEqual(len(disabled), 23)
+        self.assertEqual(len(disabled), 19)
         self.assertIn(44, disabled)
         self.assertNotIn(37, disabled)
 
@@ -109,7 +120,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         entry = Mock(runtime_data=self.c, data={"mac": "02:00:00:00:00:01"})
         await self.button.async_setup_entry(None, entry, buttons.extend)
         self.assertEqual({b.action for b in buttons if not b._attr_entity_registry_enabled_default},
-                         {"red", "green", "yellow", "blue", *OPTIONAL_IDS, "screen_on", "functions", "wake", "off"})
+                         {*OPTIONAL_IDS, "screen_on", "functions", "wake", "off"})
         button = next(b for b in buttons if b.action == "tv_power")
         await button.async_press()
         self.c.command.assert_awaited_once_with(self.c.tv.key, "off")
@@ -138,7 +149,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse({"tv_power", "wake"} & indexed.keys())
         self.assertTrue(indexed["off"]._attr_entity_registry_enabled_default)
         self.assertEqual({b.action for b in buttons if not b._attr_entity_registry_enabled_default},
-                         {"red", "green", "yellow", "blue", *OPTIONAL_IDS, "screen_on", "functions"})
+                         {*OPTIONAL_IDS, "screen_on", "functions"})
         self.c.special = AsyncMock()
         for i in (43, 44):
             await indexed[i].async_press()
@@ -205,6 +216,28 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(player.media_channel, label)
                 self.assertEqual(player.media_title, name)
 
+    async def test_epg_actions(self):
+        player = self.player.MetzPlayer(self.c)
+        player.hass = Mock()
+        run = player.hass.async_add_executor_job = AsyncMock(return_value={"station_id": 61})
+        self.c.tuner_active = False
+        self.c.guide.stations = {61: ("ZDF HD", 2, "TV 1", "TV")}
+        with self.assertRaises(ValueError):
+            await player.async_epg_details()
+        run.assert_not_awaited()
+        result = await player.async_epg_schedule(station_id=61)
+        run.assert_awaited_once_with(self.player.read_epg, self.c.tv.host, 61, 6)
+        self.assertEqual(result["station_name"], "ZDF HD")
+        self.assertEqual(result["channel_number"], 2)
+        self.c.command.assert_not_awaited()
+        self.c.tuner_active = True
+        run.side_effect = TimeoutError("timeout")
+        with self.assertRaisesRegex(RuntimeError, "timeout"):
+            await player.async_epg_details()
+        self.c.phase = "off"
+        with self.assertRaises(ValueError):
+            await player.async_epg_schedule(station_id=61)
+
     async def test_player_channels(self):
         player = self.player.MetzPlayer(self.c)
         self.c.tuner_active = True
@@ -258,6 +291,6 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)
         for key in ("red", "green", "yellow", "blue"):
             button = next(b for b in buttons if b.action == key)
-            self.assertFalse(button._attr_entity_registry_enabled_default)
+            self.assertTrue(button._attr_entity_registry_enabled_default)
             await button.async_press()
             self.c.command.assert_awaited_with(self.c.tv.key, key)

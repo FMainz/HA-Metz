@@ -9,6 +9,22 @@ from tools import metz_test as m
 
 class ConsoleTest(unittest.TestCase):
     @patch("builtins.print")
+    def test_hdmi_port(self, output):
+        tv = m.Client("192.0.2.1")
+        with patch.object(m.native, "mecari") as send:
+            for port in ("0", "7", "16", "abc"):
+                with self.assertRaises(ValueError):
+                    m.command(tv, None, "hdmi " + port)
+            send.assert_not_called()
+            send.return_value = bytes.fromhex("011100010100e40000")
+            m.command(tv, None, "hdmi 1")
+            send.assert_called_once_with(tv.host, 0xE4, bytes([1]), trace=output)
+            for status in (b"", bytes([1, 4])):
+                send.return_value = bytes(7) + status
+                with self.assertRaises(m.MetzError):
+                    m.command(tv, None, "hdmi 1")
+
+    @patch("builtins.print")
     def test_function_classification(self, output):
         with patch.object(m, "functions", return_value=[20, 26, 27, 30, 32, 33, 37]):
             m.command(m.Client("192.0.2.1"), None, "funktionen")

@@ -45,6 +45,24 @@
       "function_mute": {
         "name": "Mute"
       },
+      "function_play": {
+        "name": "Play"
+      },
+      "function_pause": {
+        "name": "Pause"
+      },
+      "function_stop": {
+        "name": "Stop"
+      },
+      "function_record": {
+        "name": "Record"
+      },
+      "function_rewind": {
+        "name": "Rewind"
+      },
+      "function_forward": {
+        "name": "Fast forward"
+      },
       "function_ch_up": {
         "name": "Next channel"
       },
@@ -203,6 +221,32 @@
     "remote": {
       "remote_control": {
         "name": "Remote control"
+      }
+    }
+  },
+  "services": {
+    "epg_details": {
+      "name": "EPG details",
+      "description": "Read titles and descriptions of the current and next programmes.",
+      "fields": {
+        "station_id": {
+          "name": "Station ID",
+          "description": "Internal station ID, not channel number. Leave blank for the main picture."
+        }
+      }
+    },
+    "epg_schedule": {
+      "name": "EPG schedule",
+      "description": "Read upcoming programmes without changing channels.",
+      "fields": {
+        "station_id": {
+          "name": "Station ID",
+          "description": "Internal station ID, not channel number. Leave blank for the main picture."
+        },
+        "hours": {
+          "name": "Hours",
+          "description": "Time window from now (1–24 hours)."
+        }
       }
     }
   }

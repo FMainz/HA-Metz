@@ -7,6 +7,6 @@
   "config_flow": true,
   "documentation": "https://github.com/FMainz/HA-Metz",
   "iot_class": "local_polling",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "issue_tracker": "https://github.com/FMainz/HA-Metz/issues"
 }

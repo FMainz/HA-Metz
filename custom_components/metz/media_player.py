@@ -2,7 +2,10 @@
 from homeassistant.components.media_player import (
     MediaPlayerState, MediaPlayerDeviceClass, MediaPlayerEntity, MediaPlayerEntityFeature as Feature,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+from .client import MetzError
+from .guide import read_epg
 
 from .sources import SourceEntity
 
@@ -54,6 +57,31 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
         if self.coordinator.tuner_active:
             features |= Feature.NEXT_TRACK | Feature.PREVIOUS_TRACK | Feature.PLAY_MEDIA
         return features
+
+    async def async_epg_details(self, station_id=None):
+        return await self._query_epg(station_id, None)
+
+    async def async_epg_schedule(self, station_id=None, hours=6):
+        return await self._query_epg(station_id, hours)
+
+    async def _query_epg(self, station_id, hours):
+        coordinator = self.coordinator
+        if coordinator.phase != "on":
+            raise ServiceValidationError("Turn on the TV before requesting EPG data")
+        if station_id is None and not coordinator.tuner_active:
+            raise ServiceValidationError("Specify a station ID when using an external input")
+        try:
+            data = await self.hass.async_add_executor_job(
+                read_epg, coordinator.tv.host, station_id, hours
+            )
+        except (MetzError, OSError, ValueError) as exc:
+            raise HomeAssistantError(f"EPG: {exc}") from exc
+        station = coordinator.guide.stations.get(data["station_id"])
+        if station:
+            data["station_name"] = station[0]
+            if station[1] is not None:
+                data["channel_number"] = station[1]
+        return data
 
     async def async_media_next_track(self):
         await self.press("ch_up")

@@ -1,5 +1,15 @@
 # Versionsverlauf
 
+## 0.2.0-alpha.3 – 20. Dezember 2026
+
+- Die Aktionen `metz.epg_details` und `metz.epg_schedule` liefern Sendungsbeschreibungen und bis zu 24 Stunden Programm auf Anfrage.
+- Der Media Player zeigt Programmplatz und Sendername des Hauptbilds sowie den laufenden Sendungstitel, soweit verfügbar. Die nächste Sendung ist über Attribute abrufbar.
+- Der Programmspeicherplatz folgt dem Senderwechsel anhand der ersten belegten TV- oder Radioliste.
+- Wiedergabe, Pause, Stopp, Aufnahme, Vorwärts und Rückwärts stehen als eigene Tasten bereit.
+- Die vier Farbtasten sind bei einer Neueinrichtung aktiviert. Mit MAC-Adresse sind 45 Entitäten aktiviert und 20 deaktiviert.
+
+Nach dem Update Home Assistant neu starten. Bereits deaktivierte Farbtasten bei Bedarf einzeln aktivieren.
+
 ## 0.1.0 – 19. Dezember 2026
 
 Erste reguläre Veröffentlichung von HA-Metz für den Marketplace und HACS. Das Installationspaket heißt `ha-metz.zip`.

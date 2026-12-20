@@ -45,6 +45,24 @@
       "function_mute": {
         "name": "Mute"
       },
+      "function_play": {
+        "name": "Wiedergabe"
+      },
+      "function_pause": {
+        "name": "Pause"
+      },
+      "function_stop": {
+        "name": "Stopp"
+      },
+      "function_record": {
+        "name": "Aufnahme"
+      },
+      "function_rewind": {
+        "name": "Rückwärts"
+      },
+      "function_forward": {
+        "name": "Vorwärts"
+      },
       "function_ch_up": {
         "name": "Nächster Sender"
       },
@@ -203,6 +221,32 @@
     "remote": {
       "remote_control": {
         "name": "Fernsteuerung"
+      }
+    }
+  },
+  "services": {
+    "epg_details": {
+      "name": "EPG-Details",
+      "description": "Liest Titel und Beschreibungen der laufenden und nächsten Sendung.",
+      "fields": {
+        "station_id": {
+          "name": "Sender-ID",
+          "description": "Interne Sender-ID, z. B. 61 für Programmplatz 2 bei entsprechender Belegung. Leer lassen für das Hauptbild."
+        }
+      }
+    },
+    "epg_schedule": {
+      "name": "EPG-Programmübersicht",
+      "description": "Liest das Programm ab jetzt, ohne umzuschalten.",
+      "fields": {
+        "station_id": {
+          "name": "Sender-ID",
+          "description": "Interne Sender-ID, z. B. 61 für Programmplatz 2 bei entsprechender Belegung. Leer lassen für das Hauptbild."
+        },
+        "hours": {
+          "name": "Stunden",
+          "description": "Zeitraum ab jetzt (1–24 Stunden)."
+        }
       }
     }
   }

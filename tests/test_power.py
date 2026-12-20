@@ -22,6 +22,8 @@ def load_module():
     fake = types.SimpleNamespace(Platform=Mock(), HomeAssistantError=RuntimeError,
                                  DataUpdateCoordinator=Base, UpdateFailed=RuntimeError)
     with patch.dict(sys.modules, {"test_metz": module, "homeassistant.const": fake,
+                                  "voluptuous": Mock(), "homeassistant.core": Mock(),
+                                  "homeassistant.helpers.service": Mock(),
                                   "homeassistant.exceptions": fake,
                                   "homeassistant.helpers.update_coordinator": fake}):
         spec.loader.exec_module(module)

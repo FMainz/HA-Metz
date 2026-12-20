@@ -5,6 +5,9 @@ import logging
 from time import monotonic
 from functools import partial
 
+import voluptuous as vol
+from homeassistant.core import SupportsResponse
+from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.const import Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -209,6 +212,18 @@ class Coordinator(DataUpdateCoordinator):
             self.failures = 0
             self.transition("on" if status.is_on else "unknown")
             return status
+
+
+async def async_setup(hass, config):
+    for action in ("epg_details", "epg_schedule"):
+        schema = {vol.Optional("station_id"): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535))}
+        if action == "epg_schedule":
+            schema[vol.Optional("hours", default=6)] = vol.All(vol.Coerce(int), vol.Range(min=1, max=24))
+        async_register_platform_entity_service(
+            hass, DOMAIN, action, entity_domain="media_player",
+            schema=schema, func=f"async_{action}", supports_response=SupportsResponse.ONLY,
+        )
+    return True
 
 
 async def async_setup_entry(hass, entry):

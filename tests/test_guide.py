@@ -25,6 +25,25 @@ class GuideTest(unittest.TestCase):
         self.enterContext(patch.multiple(self.m.guide, mecari=self.api, parse=self.parse,
                                          monotonic=self.clock, time=self.wall))
 
+    def test_details_main_picture(self):
+        self.api.get_epg_details.return_value = self.m.mecari.EpgDetails("Ä", "Lang", "B", "Text")
+        result = self.m.guide.read_epg("tv")
+        self.api.get_epg_details.assert_called_once_with("tv", 90)
+        self.assertEqual(result["current"]["short"], "Ä")
+        self.assertEqual(result["next"]["long"], "Text")
+        self.assertEqual(result["next"]["start_estimated"], "1970-01-01T00:26:40+00:00")
+
+    def test_explicit_schedule(self):
+        self.api.get_epg_events.return_value = [
+            self.m.mecari.EpgEvent(17, 1000, 1600, 0, bytes(8), "A", "B", "C")
+        ]
+        result = self.m.guide.read_epg("tv", 61, 24)
+        self.api.get_station_id.assert_not_called()
+        self.api.get_epg_events.assert_called_once_with("tv", 61, 1580, 87980)
+        self.assertEqual(result["events"][0], dict(
+            event_id=17, start="1970-01-01T00:16:40+00:00", end="1970-01-01T00:26:40+00:00",
+            title="A", short="B", long="C"))
+
     def test_change_and_cache(self):
         self.assertEqual(self.guide.read().slot, 1)
         self.assertEqual(self.guide.read().epg.title, "A")

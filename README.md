@@ -14,6 +14,7 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 
 | Entität | Funktion | Standard |
 | --- | --- | --- |
+| Aufnahme | Öffnet am Topas das Aufnahmemenü. | Aktiviert |
 | Aufnahme-Archiv | Öffnet das Archiv der gespeicherten Aufnahmen. | Aktiviert |
 | Aufnahmetimer | Öffnet die Aufnahmeplanung. | Aktiviert |
 | Ausschalten | Versetzt den Fernseher in den Standby. | Ohne MAC-Adresse aktiviert, sonst deaktiviert |
@@ -36,10 +37,10 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Eingangsquelle | Zeigt die aktive Quelle an und wechselt zwischen Metz-TV und den verfügbaren externen Eingängen. | Aktiviert |
 | Einschalten | Schaltet den Fernseher per Wake-on-LAN ein. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Deaktiviert |
 | Equalizer | Öffnet den Equalizer zur Einstellung der einzelnen Frequenzbänder. | Aktiviert |
-| Farbtaste Blau | Ruft die im aktuellen Menü blau markierte Funktion auf. | Deaktiviert |
-| Farbtaste Gelb | Ruft die im aktuellen Menü gelb markierte Funktion auf. | Deaktiviert |
-| Farbtaste Grün | Ruft die im aktuellen Menü grün markierte Funktion auf. | Deaktiviert |
-| Farbtaste Rot | Ruft die im aktuellen Menü rot markierte Funktion auf. | Deaktiviert |
+| Farbtaste Blau | Ruft die im aktuellen Menü blau markierte Funktion auf. | Aktiviert |
+| Farbtaste Gelb | Ruft die im aktuellen Menü gelb markierte Funktion auf. | Aktiviert |
+| Farbtaste Grün | Ruft die im aktuellen Menü grün markierte Funktion auf. | Aktiviert |
+| Farbtaste Rot | Ruft die im aktuellen Menü rot markierte Funktion auf. | Aktiviert |
 | Fernseher ein/aus | Schaltet den Fernseher ein oder versetzt ihn in den Standby. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Aktiviert |
 | Fernsteuerung | Sendet einzelne Tasten oder Tastenfolgen aus Automatisierungen und Skripten. | Deaktiviert |
 | Internetradio | Öffnet die Senderauswahl des Internetradios. | Aktiviert |
@@ -61,16 +62,21 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Nächster Sender | Wechselt bei „Metz-TV“ zum nächsten Sender. | Aktiviert |
 | OK | Bestätigt die aktuelle Auswahl. | Aktiviert |
 | OLED-Klartextdisplay ein/aus | Schaltet die kleine OLED-Anzeige für Uhrzeit oder Sendernamen unterhalb des Bildschirms ein oder aus. Das Fernsehbild bleibt unverändert. | Aktiviert |
+| Pause | Pausiert die Archivwiedergabe oder setzt sie fort. | Aktiviert |
 | Programmspeicherplatz | Zeigt den ermittelten Programmplatz und wählt bei „Metz-TV“ einen Sender über seine Nummer (1–9999). | Aktiviert |
 | Programmübersicht (EPG) | Öffnet die elektronische Programmzeitschrift auf dem Fernseher. | Aktiviert |
+| Rückwärts | Spult während der Wiedergabe zurück. | Aktiviert |
 | Sleep-Timer | Öffnet das Menü für die automatische Abschaltung. | Aktiviert |
 | Sonderfunktionen abfragen | Zeigt unter „Diagnose“ die Anzahl und IDs der unterstützten Funktionen als Attribute an. | Deaktiviert |
 | Status aktualisieren | Fragt den Betriebszustand, die verfügbaren Eingänge und die aktive Quelle erneut ab. | Aktiviert |
+| Stopp | Stoppt die Wiedergabe oder öffnet bei laufender Aufnahme das Auswahlmenü. | Aktiviert |
 | Toneinstellungen | Öffnet das Menü für Sprachverständlichkeit, Tonmodus, Tonspur und weitere Toneinstellungen. | Aktiviert |
 | TV-Betrieb | Wechselt zurück zum zuletzt gesehenen TV-Sender. | Aktiviert |
 | Untertitel | Öffnet kurz die Auswahl für Sprache oder „Aus“. | Aktiviert |
 | USB-Gerät abmelden | Öffnet den Abmeldedialog. Ohne USB-Gerät lässt sich der Hinweis mit OK oder Exit schließen. | Deaktiviert |
 | Vorheriger Sender | Wechselt bei „Metz-TV“ zum vorherigen Sender. | Aktiviert |
+| Vorwärts | Spult während der Wiedergabe vor. | Aktiviert |
+| Wiedergabe | Sendet die Wiedergabetaste. | Aktiviert |
 | Zurück | Geht im Menü eine Ebene zurück. | Aktiviert |
 
 Die Spalte „Standard“ gilt bei der ersten Einrichtung. Bereits gespeicherte Einstellungen bleiben bei einem Update erhalten. Um eine optionale Entität zu aktivieren, öffne **Einstellungen → Geräte & Dienste → Entitäten**, filtere nach deaktivierten Entitäten und wähle die gewünschte Entität deines Fernsehers aus. Aktiviere sie in den Entitätseinstellungen.
@@ -122,6 +128,28 @@ Unter **Entwicklerwerkzeuge → Zustände** findest du beim Media Player je nach
 | `media_title`, `programme_start`, `programme_minutes` | Titel, Beginn in UTC und Dauer in Minuten |
 | `next_title`, `next_start_estimated`, `next_minutes` | Folgesendung, geschätzter Beginn in UTC und Dauer in Minuten |
 
+### EPG auf Anfrage
+
+Wähle unter **Entwicklerwerkzeuge → Aktionen** den Metz Media Player als Ziel. Beide Aktionen lesen nur Daten vom eingeschalteten Fernseher. Sie öffnen kein Menü. Ohne `station_id` wird der Sender des Hauptbilds im TV-Betrieb abgefragt. Für einen anderen Sender verwende dessen interne `station_id` aus den Attributen des Media Players. Die Zuordnung zum Programmplatz hängt vom Gerät ab.
+
+- `metz.epg_details` liefert `current` und `next` mit Titel, Dauer in Minuten, Kurztext und Langtext. Der nächste Beginn ist eine Schätzung.
+- `metz.epg_schedule` liefert `events` für 1 bis 24 Stunden ab jetzt (Standard 6). Die laufende Sendung behält ihre ursprüngliche Startzeit.
+
+Beispiel für ein Skript. Ersetze die Entitäts-ID und Sender-ID durch deine Werte.
+
+```yaml
+sequence:
+  - action: metz.epg_schedule
+    target:
+      entity_id: media_player.metz_topas
+    data:
+      station_id: 61
+      hours: 12
+    response_variable: epg
+```
+
+Die Antwort ist nach Entitäts-ID gegliedert. Eine Sendung enthält `event_id`, `start`, `end`, `title`, `short` und `long`. Zeitangaben sind in UTC. Bei fehlenden EPG-Daten kann der Fernseher die Anfrage ablehnen. Der Abruf bei aktivem HDMI-Eingang mit expliziter Sender-ID ist noch am Gerät zu prüfen.
+
 ## Sonderfunktionen
 
 Die optionale Diagnose „Sonderfunktionen abfragen“ liest die verfügbaren Funktionen aus. Unter **Entwicklerwerkzeuge → Zustände** findest du beim Button die Anzahl (`function_count`), alle IDs (`function_ids`) und die noch unbekannten IDs (`unknown_ids`).
@@ -135,7 +163,8 @@ Für die CEC-Menüs muss der passende HDMI-Eingang ausgewählt und das angeschlo
 | 1 | Mediaplayer – Videos |
 | 2 | Mediaplayer – Fotos |
 | 3 | Mediaplayer – Musik |
-| 4 | Aufnahme-Archiv |
+| 4 | Aufnahme | Öffnet am Topas das Aufnahmemenü. | Aktiviert |
+| Aufnahme-Archiv |
 | 5 | Mediaplayer – Alle Medien |
 | 6 | Aufnahmetimer |
 | 8 | Dateimanager |

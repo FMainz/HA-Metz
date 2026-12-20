@@ -46,6 +46,24 @@
       "function_right": {
         "default": "mdi:arrow-right"
       },
+      "function_play": {
+        "default": "mdi:play"
+      },
+      "function_pause": {
+        "default": "mdi:pause"
+      },
+      "function_stop": {
+        "default": "mdi:stop"
+      },
+      "function_record": {
+        "default": "mdi:record"
+      },
+      "function_rewind": {
+        "default": "mdi:rewind"
+      },
+      "function_forward": {
+        "default": "mdi:fast-forward"
+      },
       "function_ch_up": {
         "default": "mdi:chevron-double-up"
       },

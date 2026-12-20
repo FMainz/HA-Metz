@@ -17,6 +17,7 @@ from wol import normalize_mac, wake
 from stations import parse as parse_stations
 
 HELP = """status       Quellen anzeigen (* = aktiv)
+hdmi 1       HDMI-Port direkt wählen (Test, Portnummer 1–6)
 quelle 16    Quelle anhand ihrer dezimalen ID wählen
 + / -        Lautstärke erhöhen / verringern
 lautstärke   Aktuelle Lautstärke in Prozent abfragen (auch: vol)
@@ -247,6 +248,16 @@ def command(tv, mac, line):
         send_wake(mac)
     elif cmd == ["boot"]:
         boot(tv, mac)
+    elif len(cmd) == 2 and cmd[0] == "hdmi":
+        if cmd[1] not in ("1", "2", "3", "4", "5", "6"):
+            raise ValueError("HDMI-Port 1–6 angeben, z. B. hdmi 1.")
+        port = int(cmd[1])
+        reply = native.mecari(tv.host, 0x00E4, bytes([port]), trace=print)
+        if len(reply) != 9:
+            raise MetzError("Unerwartete Länge der HDMI-Antwort")
+        if reply[7:] != bytes(2):
+            raise MetzError(f"HDMI-Wahl abgelehnt (Status {reply[7:].hex(' ')})")
+        print(f"TV bestätigt HDMI {port}. Einschalten des Zuspielers am Gerät prüfen.")
     elif len(cmd) == 2 and cmd[0] == "quelle" and cmd[1].isdecimal():
         number = int(cmd[1])
         if number not in tv.status().sources:

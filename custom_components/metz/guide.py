@@ -96,3 +96,36 @@ class Guide:
                 if info.start_utc and info.minutes:
                     self.epg_at = now + max(0, min(60, remaining))
         return Programme(uid, name, slot, listing, self.epg)
+
+
+def _utc(timestamp):
+    return datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+
+
+def read_epg(host, station_id=None, hours=None):
+    """Read the main station or an explicit station, without changing inputs."""
+    if station_id is None:
+        station_id = mecari.get_station_id(host)
+    result = {"station_id": station_id}
+    if hours is None:
+        info = mecari.get_now_next(host, station_id)
+        details = mecari.get_epg_details(host, station_id)
+        result["current"] = dict(title=info.title, minutes=info.minutes,
+                                 short=details.short, long=details.long)
+        result["next"] = dict(title=info.next_title, minutes=info.next_minutes,
+                              short=details.next_short, long=details.next_long)
+        if info.start_utc:
+            result["current"]["start"] = _utc(info.start_utc)
+            if info.minutes:
+                result["next"]["start_estimated"] = _utc(info.start_utc + info.minutes * 60)
+        return result
+
+    start = int(time())
+    end = start + hours * 3600
+    events = mecari.get_epg_events(host, station_id, start, end)
+    result["events"] = [
+        dict(event_id=e.event_id, title=e.title, short=e.short, long=e.long,
+             start=_utc(e.start_utc), end=_utc(e.end_utc))
+        for e in events
+    ]
+    return result

@@ -17,6 +17,7 @@ OPTIONAL_FUNCTIONS = (1, 2, 3, 8, 12, 13, 14, 19, 22, 24, 25, 26, 27, 43, 44)
 COLOR_KEYS = ("red", "green", "yellow", "blue")
 KEY_ACTIONS = (
     *COLOR_KEYS,
+    "play", "pause", "stop", "record", "rewind", "forward",
     "mute", "ch_up", "ch_down", "vol_up", "vol_down",
     "epg", "menu", "up", "down", "left", "right", "ok", "back", "exit",
 )
@@ -25,7 +26,7 @@ KEY_ACTIONS = (
 async def async_setup_entry(hass, entry, async_add_entities):
     actions = [*DEFAULT_FUNCTIONS, *OPTIONAL_FUNCTIONS, *KEY_ACTIONS,
                 "screen", "screen_on", "status", "functions", "off"]
-    optional = {*COLOR_KEYS, *OPTIONAL_FUNCTIONS, "screen_on", "functions"}
+    optional = {*OPTIONAL_FUNCTIONS, "screen_on", "functions"}
     if entry.data.get("mac"):
         actions.extend(("tv_power", "wake"))
         optional.update(("off", "wake"))
@@ -86,7 +87,6 @@ class MetzButton(MetzEntity, ButtonEntity):
         elif self.action == "status":
             await self.coordinator.async_request_refresh()
         elif self.action in KEY_ACTIONS:
-            # Channel up/down, volume up/down and mute each send one remote key press.
             await self.press(self.action)
         elif self.action in ("screen", "screen_on", 22):
             restore = {"screen_on": True, 22: False}.get(self.action)
