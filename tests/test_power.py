@@ -50,6 +50,65 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         self.m.monotonic.return_value = seconds
         return await self.c._async_update_data()
 
+    async def test_cec_chooser_and_return_to_tuner(self):
+        self.c.tv.status.return_value = self.m.Status({}, 16, 0)
+        self.c.data = await self.tick(0)
+        await self.c.command(self.c.tv.key, "off")
+        self.assertEqual(self.c.phase, "on")
+        self.assertEqual(self.c.data.active, 16)
+        self.assertEqual(self.c.update_interval.total_seconds(), 1)
+        self.c.data = await self.tick(1)
+        self.assertEqual(self.c.phase, "on")
+        for key in ("down", "ok"):
+            await self.c.command(self.c.tv.key, key)
+        self.c.tv.status.return_value = self.m.Status({}, 0, 0)
+        self.c.data = await self.tick(2)
+        self.assertTrue(self.c.tuner_active)
+        self.assertIsNone(self.c.shutdown)
+        self.assertEqual(self.c.update_interval.total_seconds(), 15)
+        self.m.wake.assert_not_called()
+
+    async def test_chooser_survives_one_timeout(self):
+        self.c.tv.status.return_value = self.m.Status({}, 16, 0)
+        self.c.data = await self.tick(0)
+        await self.c.command(self.c.tv.key, "off")
+        error = self.m.MetzError()
+        error.__cause__ = TimeoutError()
+        self.c.tv.status.side_effect = [error, self.c.data]
+        for now in (1, 2):
+            self.c.data = await self.tick(now)
+            self.assertEqual(self.c.data.active, 16)
+            self.assertEqual(self.c.phase, "on")
+        self.assertEqual(self.c.failures, 0)
+
+    async def test_cancel_shutdown_same_source(self):
+        self.c.tv.status.return_value = self.m.Status({}, 16, 0)
+        self.c.data = await self.tick(0)
+        await self.c.command(self.c.tv.key, "power")
+        await self.c.command(self.c.tv.key, "back")
+        self.c.data = await self.tick(15)
+        self.assertEqual(self.c.phase, "on")
+        self.assertIsNone(self.c.shutdown)
+        self.assertEqual(self.c.data.active, 16)
+        self.m.ping.assert_not_awaited()
+
+    async def test_confirmed_shutdown_after_chooser(self):
+        self.c.data = await self.tick(0)
+        await self.c.command(self.c.tv.key, "off")
+        await self.tick(1)
+        error = self.m.MetzError()
+        error.__cause__ = ConnectionRefusedError()
+        self.c.tv.status.side_effect = error
+        await self.tick(2)
+        self.assertEqual(self.c.phase, "on")
+        await self.tick(3)
+        self.assertEqual(self.c.phase, "turning_off")
+        await self.c.turn_on()
+        await self.tick(12)
+        self.m.wake.assert_not_called()
+        await self.tick(13)
+        self.m.wake.assert_called_once()
+
     async def test_returning_ping_and_pending_wake(self):
         await self.c.command(self.c.tv.key, "off")
         await self.c.turn_on()

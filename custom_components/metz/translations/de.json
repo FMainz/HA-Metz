@@ -118,7 +118,7 @@
         "name": "Zurück"
       },
       "function_exit": {
-        "name": "Menü verlassen"
+        "name": "Exit – Menü verlassen"
       },
       "function_off": {
         "name": "Ausschalten"
@@ -127,7 +127,7 @@
         "name": "Status aktualisieren"
       },
       "function_epg": {
-        "name": "Programmübersicht (EPG)"
+        "name": "EPG – Programmübersicht"
       },
       "function_tv_power": {
         "name": "Fernseher ein/aus"

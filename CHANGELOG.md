@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.2.0-alpha.7 – 21. Dezember 2026
+
+- Die Navigation bleibt nach dem Ausschaltbefehl für den HDMI-CEC-Dialog verfügbar, solange der TV eingeschaltet bleibt.
+- Die Tasten heißen jetzt „Exit – Menü verlassen“ und „EPG – Programmübersicht“.
+- Die README beschreibt die Praxistests am Topas zu Fernbedienung, Wiedergabe, Aufnahmen und HDMI-CEC.
+
 ## 0.2.0-alpha.6 – 20. Dezember 2026
 
 - Bild-in-Bild, Videotext, F1 bis F3, Home und Portal sind als eigene Tasten standardmäßig aktiviert.

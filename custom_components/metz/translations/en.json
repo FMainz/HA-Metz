@@ -118,7 +118,7 @@
         "name": "Back"
       },
       "function_exit": {
-        "name": "Exit menu"
+        "name": "Exit – Close menu"
       },
       "function_off": {
         "name": "Power off"
@@ -127,7 +127,7 @@
         "name": "Refresh status"
       },
       "function_epg": {
-        "name": "Program guide (EPG)"
+        "name": "EPG – Program guide"
       },
       "function_tv_power": {
         "name": "TV on/off"

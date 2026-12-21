@@ -156,8 +156,13 @@ class Coordinator(DataUpdateCoordinator):
                 self.started = None
                 self.failures = 0
                 self.shutdown = Shutdown(monotonic())
-                self.transition("turning_off")
-                self.async_set_updated_data(Status({}, None, None))
+                # An acknowledged key can open the CEC chooser while the TV stays on.
+                if self.phase == "on" and self.data is not None:
+                    self.update_interval = timedelta(seconds=1)
+                    self.async_set_updated_data(self.data)
+                else:
+                    self.transition("turning_off")
+                    self.async_set_updated_data(Status({}, None, None))
             return result
 
     def _clear_programme(self):
@@ -182,7 +187,7 @@ class Coordinator(DataUpdateCoordinator):
         status = await self._poll_status()
         if self.phase == "on" and status.active != 0:
             self._clear_programme()
-        if self.phase == "on" and (status.active == 0 or monotonic() >= self.guide.reload_at) and (self._guide_task is None or self._guide_task.done()):
+        if self.phase == "on" and not self.shutdown and (status.active == 0 or monotonic() >= self.guide.reload_at) and (self._guide_task is None or self._guide_task.done()):
             self._guide_task = self._entry.async_create_background_task(
                 self.hass, self._read_programme(self._generation), "Metz programme guide"
             )
@@ -193,6 +198,26 @@ class Coordinator(DataUpdateCoordinator):
             empty = Status({}, None, None)
             if self.shutdown:
                 check = self.shutdown
+                if self.phase == "on":
+                    # Keep navigation available until the TV stops reporting power on.
+                    try:
+                        status = await self.hass.async_add_executor_job(self.tv.status)
+                    except MetzError as exc:
+                        if not isinstance(exc.__cause__, OSError):
+                            raise UpdateFailed(str(exc)) from exc
+                        self.failures += 1
+                        if self.failures == 1:
+                            return self.data
+                    else:
+                        self.failures = 0
+                        if status.is_on:
+                            if status.active != self.data.active or monotonic() - check.started >= 15:
+                                self.shutdown = None
+                                self.transition("on")
+                            return status
+                    self.failures = 0
+                    check.started = monotonic()
+                    self.transition("turning_off")
                 reachable = await ping(self.tv.host)
                 now = monotonic()
                 if check.ready(now, reachable):
