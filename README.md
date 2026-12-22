@@ -10,6 +10,14 @@ Zum Einschalten über Wake-on-LAN muss die MAC-Adresse des LAN-Anschlusses hinte
 
 *Nerdwissen: Wake-on-LAN funktioniert nur, wenn UDP-Broadcasts auf Port 9 den Fernseher erreichen.*
 
+## Metz Fernbedienung im Dashboard
+
+Ab 0.2.0-alpha.8 gehört die Karte zur Integration. Nach dem Neustart von Home Assistant das Dashboard neu laden und über **Dashboard bearbeiten → Karte hinzufügen → Metz Fernbedienung** den Fernseher auswählen. Bei einem einzelnen Metz-Gerät ist es bereits ausgewählt. Ohne eigene Beschriftung erscheint „Metz Classic“. Das Ein/Aus-Symbol ist grün im Betrieb, rot im Standby und grau bei unbekanntem Status.
+
+Bei einem Update ggf. die [Fernsteuerung](#fernsteuerung) aktivieren. Wer die frühere Vorschau manuell als Dashboard-Ressource installiert hat, sollte den alten Ressourceneintrag entfernen und den Browser neu laden. [Weitere Hinweise und YAML](card/README.md)
+
+## Entitäten
+
 Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 
 | Entität | Funktion | Standard |
@@ -48,7 +56,7 @@ Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
 | Farbtaste Grün | Ruft die im aktuellen Menü grün markierte Funktion auf. | Aktiviert |
 | Farbtaste Rot | Ruft die im aktuellen Menü rot markierte Funktion auf. | Aktiviert |
 | Fernseher ein/aus | Schaltet den Fernseher ein oder ruft die Abschaltung auf. Bei HDMI-CEC kann eine Auswahl erscheinen. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Aktiviert |
-| Fernsteuerung | Sendet einzelne Tasten oder Tastenfolgen aus Automatisierungen und Skripten. | Deaktiviert |
+| Fernsteuerung | Sendet Tasten für die Dashboard-Karte, Automatisierungen und Skripte. | Aktiviert |
 | Home | Öffnet und schließt die Funktionsübersicht. | Aktiviert |
 | Internetradio | Öffnet die Senderauswahl des Internetradios. | Aktiviert |
 | Kindersicherung | Öffnet das Menü der Kindersicherung. | Deaktiviert |
@@ -253,7 +261,7 @@ Für die CEC-Menüs muss der passende HDMI-Eingang ausgewählt und das angeschlo
 
 ## Fernsteuerung
 
-Die Entität „Fernsteuerung“ ist standardmäßig deaktiviert. Sie richtet sich insbesondere an Anwender, die komplexere Automatisierungen oder Befehlssequenzen erstellen möchten.
+Bei neuen Einrichtungen ist die Fernsteuerung ab Alpha 8 aktiv. Bei bestehenden Geräten bleibt die bisherige Einstellung erhalten.
 
 Zum Aktivieren öffne **Einstellungen → Geräte & Dienste → Entitäten** und suche nach „Fernsteuerung“. Wähle die Entität deines Metz-Fernsehers aus und aktiviere sie in den Entitätseinstellungen.
 

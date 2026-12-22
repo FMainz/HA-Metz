@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.2.0-alpha.8 – 22. Dezember 2026
+
+- Die Integration liefert die Dashboard-Karte „Metz Fernbedienung“ mit und lädt sie automatisch. Der grafische Editor bietet Geräteauswahl und optionale Beschriftung.
+- Die Karte zeigt Sender, Sendung und Quellen. Ziffern und Funktionstasten sind anfangs eingeklappt. Das Ein/Aus-Symbol zeigt den Betriebszustand farbig an.
+- Bei neuen Geräten ist die Fernsteuerung standardmäßig aktiviert. Nach einem Update muss sie gegebenenfalls einmalig aktiviert werden.
+
 ## 0.2.0-alpha.7 – 21. Dezember 2026
 
 - Die Navigation bleibt nach dem Ausschaltbefehl für den HDMI-CEC-Dialog verfügbar, solange der TV eingeschaltet bleibt.

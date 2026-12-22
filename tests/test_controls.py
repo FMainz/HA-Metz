@@ -356,8 +356,8 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         await player.async_mute_volume(True)
         self.c.mute.assert_awaited_once_with(True)
 
-    def test_remote_disabled_by_default(self):
-        self.assertIs(self.remote.MetzRemote._attr_entity_registry_enabled_default, False)
+    def test_remote_enabled_by_default(self):
+        self.assertIs(self.remote.MetzRemote._attr_entity_registry_enabled_default, True)
 
     def test_mute_icon_tracks_player(self):
         button = self.button.MetzButton(self.c, "mute")

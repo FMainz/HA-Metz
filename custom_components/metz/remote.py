@@ -12,7 +12,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class MetzRemote(MetzEntity, RemoteEntity):
     _attr_translation_key = "remote_control"
-    _attr_entity_registry_enabled_default = False
+    _attr_entity_registry_enabled_default = True
 
     @property
     def is_on(self):

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HA-Metz · Fernbedienung</title>
+<style>
+body{background:#e5edf1;color:#204153;font:15px system-ui;margin:18px auto;padding:0 10px;max-width:390px}
+metz-remote-card{border-radius:22px;box-shadow:0 12px 40px #0f324222}
+nav{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+select{font:inherit;padding:5px;border-radius:8px}p{text-align:center}
+@media(prefers-color-scheme:dark){body{background:#101820;color:#dfeafa;--card-background-color:#222e38;--primary-text-color:#edf6ff}}
+</style>
+<nav><strong>Vorschau · offline</strong><small>HA-Metz</small></nav>
+<metz-remote-card></metz-remote-card>
+<p aria-live="polite">Tasten zeigen hier den simulierten Befehl.</p>
+<script src="../custom_components/metz/frontend/metz-remote-card.js"></script>
+<script>
+var card = document.querySelector('metz-remote-card');
+const sources = ['Metz-TV','HDMI 1 (Chromeplayer)','HDMI 2 (Blu-ray)','HDMI 3','HDMI 4','Cinch AV','Cinch Audio'];
+let source = sources[0], off = false;
+const entity = 'media_player.demo', remote = 'remote.demo';
+card.setConfig({entity,remote});
+var calls = [];
+function refresh() {
+  const tv = source === sources[0];
+  card.hass = {states:{
+    [entity]:{state:off?'off':tv?'playing':'on',attributes:{friendly_name:'Metz Topas',source,source_list:sources,
+      supported_features:128,media_channel:tv?'1 · Das Erste HD':'',media_title:tv?'Wer weiß denn sowas?':'',next_title:tv?'Tagesschau':''}},
+    [remote]:{state:off?'off':'on'}
+  },callService(domain,action,data) {
+    calls.push({domain,action,data});
+    document.querySelector('p').textContent = [domain+'.'+action,data.source || data.command?.[0]].filter(Boolean).join(' · ');
+    if(action==='select_source') source=data.source;
+    else if(domain==='media_player') off=action==='turn_off';
+    refresh();
+  }};
+}
+
+refresh();
+</script><script src="test.js"></script></html>
