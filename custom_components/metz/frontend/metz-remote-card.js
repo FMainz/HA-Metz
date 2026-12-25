@@ -59,7 +59,7 @@ button:hover{background:#ffffff24}.pad [data-key=ok]{background:#71e1d3;color:#0
 .pad [data-key=up]{grid-column:2}.pad [data-key=left]{grid-column:1}.pad [data-key=down]{grid-column:2}
 .colors button:before{content:'';display:block;width:52%;height:7px;background:var(--ink);border-radius:6px;margin:auto}
 [data-key=red]{--ink:#ee5454}[data-key=green]{--ink:#26b77c}[data-key=yellow]{--ink:#edb720}[data-key=blue]{--ink:#408cf4}
-[data-key=record]{color:#e4494d;font-size:21px}label{display:flex;align-items:center;gap:12px;border-top:1px solid #ffffff36;margin-top:12px;padding-top:10px;font-size:13px;color:#d2e6ee}
+[data-key=record]{color:#e4494d;font-size:21px}section label{display:flex;align-items:center;gap:12px;border-top:1px solid #ffffff36;margin-top:12px;padding-top:10px;font-size:13px;color:#d2e6ee}
 select{min-width:0;flex:1;background:#ffffff19;color:white;border:1px solid #ffffff38;border-radius:9px;font:600 14px system-ui;height:38px;padding:0 6px;cursor:pointer}
 option{background:#12384b;color:white}
 details{margin-top:8px;border-radius:12px;background:color-mix(in srgb,currentColor 4%,transparent)}
@@ -69,7 +69,7 @@ summary::after{content:'⌄';margin-left:auto;font-size:20px;line-height:1;trans
 details[open] summary::after{transform:rotate(180deg)}
 summary{display:flex;align-items:center;list-style:none;padding:12px;font-weight:600;cursor:pointer}output{display:block;font-size:12px;overflow-wrap:anywhere}
 @container(max-width:290px){button{font-size:12px}.row{gap:4px}.deck{gap:4px}}
-.unlock{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:6px 0}
+.unlock{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:6px 0;margin-top:12px;border-top:1px solid var(--divider-color,#8886);font-size:13px;color:var(--primary-text-color,#182831)}
 .unlock input{appearance:none;width:42px;height:24px;border-radius:12px;background:var(--secondary-text-color,#777);cursor:pointer}
 .unlock input:before{content:"";display:block;width:18px;height:18px;margin:3px;border-radius:50%;background:white}
 .unlock input:checked{background:var(--primary-color,#007fad)}

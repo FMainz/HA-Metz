@@ -1,5 +1,13 @@
 # Versionsverlauf
 
+## 0.2.0
+
+- Fernbedienungskarte mit synchronisierter Tastensperre integriert.
+- Senderanzeige, EPG-Abfragen und Aufnahmetimer ergänzt.
+- Kontrast von „Tasten freigeben“ im hellen Theme korrigiert.
+- **Update von 0.1.0** – TV über `media_player.turn_on` und `media_player.turn_off` schalten.
+  `remote.turn_on` und `remote.turn_off` steuern die Tastensperre.
+
 ## 0.2.0-beta.1
 
 - **Umstellung** – `remote.turn_on` und `remote.turn_off` steuern jetzt die Tastensperre.

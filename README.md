@@ -2,19 +2,19 @@
 
 [![Paketdownloads](https://img.shields.io/github/downloads/FMainz/HA-Metz/total?style=flat-square&color=red&label=Paketdownloads)](https://github.com/FMainz/HA-Metz/releases)
 
-Mit HA-Metz steuerst du deinen Metz-Classik-Fernseher direkt im Heimnetz. Du kannst die Lautstärke ändern, Sender wechseln und zwischen Fernsehen und HDMI umschalten. Beim Fernsehen siehst du auch, was gerade läuft und was als Nächstes kommt, sofern der Sender diese Informationen liefert.
+Mit HA-Metz steuerst du deinen Metz-Classic-Fernseher direkt im Heimnetz. Du kannst die Lautstärke ändern, Sender wechseln und zwischen Fernsehen und HDMI umschalten. Beim Fernsehen siehst du auch, was gerade läuft und was als Nächstes kommt, sofern der Sender diese Informationen liefert.
 Die Fernbedienungskarte fürs Home Assistant Dashboard ist auch dabei.
 
 Getestet mit einem **Metz Topas 65TY91** mit Firmware **V2.33A**.
 
-Was momentan nicht geht: Anzeige der aktuell eingestellten Lautstärke, direktes Einschalten von CEC-Geräten durch anwahl eines HDMI-Eingangs.
+Was momentan nicht geht: Anzeige der aktuell eingestellten Lautstärke, direktes Einschalten von CEC-Geräten durch Anwahl eines HDMI-Eingangs.
 
 ## Installation und Einrichtung
 
 [![HA-Metz im Marketplace oder HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=FMainz&repository=HA-Metz&category=integration)
 
 1. Öffne den Link und wähle deine Home-Assistant-Instanz. Bestätige bei Bedarf das Hinzufügen von **FMainz/HA-Metz** als Integration.
-2. Wähle für den Betatest die Vorabversion **v0.2.0-beta.1** aus, installiere sie und starte Home Assistant neu.
+2. Installiere HA-Metz und starte Home Assistant neu.
 3. Schalte den Fernseher ein. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → Integration hinzufügen** und suche nach **Metz Classic**.
 4. Gib die IP-Adresse des Fernsehers ein. Möchtest du ihn auch über Home Assistant einschalten, hinterlege zusätzlich die MAC-Adresse des LAN-Anschlusses.
 
