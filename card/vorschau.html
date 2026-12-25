@@ -15,7 +15,7 @@ select{font:inherit;padding:5px;border-radius:8px}p{text-align:center}
 <script>
 var card = document.querySelector('metz-remote-card');
 const sources = ['Metz-TV','HDMI 1 (Chromeplayer)','HDMI 2 (Blu-ray)','HDMI 3','HDMI 4','Cinch AV','Cinch Audio'];
-let source = sources[0], off = false;
+let source = sources[0], off = false, unlocked = false;
 const entity = 'media_player.demo', remote = 'remote.demo';
 card.setConfig({entity,remote});
 var calls = [];
@@ -24,12 +24,15 @@ function refresh() {
   card.hass = {states:{
     [entity]:{state:off?'off':tv?'playing':'on',attributes:{friendly_name:'Metz Topas',source,source_list:sources,
       supported_features:128,media_channel:tv?'1 · Das Erste HD':'',media_title:tv?'Wer weiß denn sowas?':'',next_title:tv?'Tagesschau':''}},
-    [remote]:{state:off?'off':'on'}
+    [remote]:{state:unlocked?'on':'off'}
   },callService(domain,action,data) {
     calls.push({domain,action,data});
     document.querySelector('p').textContent = [domain+'.'+action,data.source || data.command?.[0]].filter(Boolean).join(' · ');
     if(action==='select_source') source=data.source;
-    else if(domain==='media_player') off=action==='turn_off';
+    else if(domain==='media_player') {
+      off=action==='turn_off';
+      if(off) unlocked=false;
+    } else if(domain==='remote' && action!=='send_command') unlocked=action==='turn_on';
     refresh();
   }};
 }

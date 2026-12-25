@@ -356,6 +356,23 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         await player.async_mute_volume(True)
         self.c.mute.assert_awaited_once_with(True)
 
+    async def test_card_lock_does_not_block_automations_or_switch_tv(self):
+        remote = self.remote.MetzRemote(self.c)
+        remote.async_write_ha_state = Mock()
+        await remote.async_turn_on()
+        self.assertIs(remote.is_on, True)
+        await remote.async_turn_off()
+        self.assertIs(remote.is_on, False)
+        self.c.turn_on.assert_not_called()
+        self.c.command.assert_not_awaited()
+        self.assertEqual(remote.async_write_ha_state.call_count, 2)
+        await remote.async_send_command(["menu", "ok"], delay_secs=0)
+        self.assertEqual([c.args[1] for c in self.c.command.await_args_list], ["menu", "ok"])
+        self.assertIs(remote.is_on, False)
+        self.c.phase = "off"
+        await remote.async_turn_on()
+        self.assertIs(remote.is_on, False)
+
     def test_remote_enabled_by_default(self):
         self.assertIs(self.remote.MetzRemote._attr_entity_registry_enabled_default, True)
 

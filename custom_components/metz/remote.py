@@ -16,7 +16,17 @@ class MetzRemote(MetzEntity, RemoteEntity):
 
     @property
     def is_on(self):
-        return {"on": True, "off": False}.get(self.coordinator.phase)
+        return self.coordinator.card_unlocked
+
+    async def async_turn_on(self, **kwargs):
+        self.coordinator.card_unlocked = self.coordinator.phase == "on"
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs):
+        self.coordinator.card_unlocked = False
+        self.async_write_ha_state()
+
+    # The lock applies only to dashboard buttons, never to service calls.
 
     async def async_send_command(self, command, **kwargs):
         keys = [command] if isinstance(command, str) else list(command)

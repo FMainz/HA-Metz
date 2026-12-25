@@ -1,304 +1,59 @@
-# HA-Metz
+# HA-Metz – Metz Classic in Home Assistant
 
 [![Paketdownloads](https://img.shields.io/github/downloads/FMainz/HA-Metz/total?style=flat-square&color=red&label=Paketdownloads)](https://github.com/FMainz/HA-Metz/releases)
 
-HA-Metz ist eine benutzerdefinierte Integration zur lokalen Steuerung von Metz-Classic-Fernsehern über Home Assistant. Als Protokollreferenz diente [metz-desktop-remote](https://github.com/solaris256/metz-desktop-remote/blob/main/metz_api.py). Die Integration wurde mit einem Metz Topas 65TY91 mit der Firmware V2.33A getestet.
+Mit HA-Metz steuerst du deinen Metz-Classik-Fernseher direkt im Heimnetz. Du kannst die Lautstärke ändern, Sender wechseln und zwischen Fernsehen und HDMI umschalten. Beim Fernsehen siehst du auch, was gerade läuft und was als Nächstes kommt, sofern der Sender diese Informationen liefert.
+Die Fernbedienungskarte fürs Home Assistant Dashboard ist auch dabei.
 
-Über den Media Player kannst du den Fernseher ein- und ausschalten, die Eingangsquelle auswählen, die Lautstärke verändern, den Ton stummschalten und zwischen den Sendern wechseln.
+Getestet mit einem **Metz Topas 65TY91** mit Firmware **V2.33A**.
 
-Zum Einschalten über Wake-on-LAN muss die MAC-Adresse des LAN-Anschlusses hinterlegt sein.
+Was momentan nicht geht: Anzeige der aktuell eingestellten Lautstärke, direktes Einschalten von CEC-Geräten durch anwahl eines HDMI-Eingangs.
 
-*Nerdwissen: Wake-on-LAN funktioniert nur, wenn UDP-Broadcasts auf Port 9 den Fernseher erreichen.*
-
-## Metz Fernbedienung im Dashboard
-
-Ab 0.2.0-alpha.8 gehört die Karte zur Integration. Nach dem Neustart von Home Assistant das Dashboard neu laden und über **Dashboard bearbeiten → Karte hinzufügen → Metz Fernbedienung** den Fernseher auswählen. Bei einem einzelnen Metz-Gerät ist es bereits ausgewählt. Ohne eigene Beschriftung erscheint „Metz Classic“. Das Ein/Aus-Symbol ist grün im Betrieb, rot im Standby und grau bei unbekanntem Status.
-
-Bei einem Update ggf. die [Fernsteuerung](#fernsteuerung) aktivieren. Wer die frühere Vorschau manuell als Dashboard-Ressource installiert hat, sollte den alten Ressourceneintrag entfernen und den Browser neu laden. [Weitere Hinweise und YAML](card/README.md)
-
-## Entitäten
-
-Zusätzlich zum Media Player stehen folgende Entitäten zur Verfügung:
-
-| Entität | Funktion | Standard |
-| --- | --- | --- |
-| Aufnahme | Öffnet den Aufnahmedialog oder die Verwaltung laufender Aufnahmen. | Aktiviert |
-| Aufnahme-Archiv | Öffnet das Archiv der gespeicherten Aufnahmen. | Aktiviert |
-| Aufnahmetimer | Öffnet die Aufnahmeplanung. | Aktiviert |
-| Ausschalten | Sendet den Ausschaltbefehl. Bei HDMI-CEC kann eine Auswahl erscheinen. | Ohne MAC-Adresse aktiviert, sonst deaktiviert |
-| Automatische Ausschaltzeit | Öffnet die Einstellungen für Ausschaltzeit und Wiederholung. | Deaktiviert |
-| Automatische Einschaltzeit | Öffnet die Einstellungen für Einschaltzeit und Wiederholung. | Deaktiviert |
-| AV-Anschlüsse | Öffnet die Auswahl der HDMI- und Cinch-Anschlüsse. | Aktiviert |
-| Bedienungsanleitung | Öffnet die Anleitung wie die Taste `help`. Zurück oder Exit schließt sie auch auf Unterseiten. | Aktiviert |
-| Bild-in-Bild (PiP) | Wechselt zwischen kleinem Zweitbild, zwei Bildern nebeneinander und Einzelbild. | Aktiviert |
-| Bildeinstellungen | Öffnet das Menü für Helligkeit, Bildprofil und weitere Bildeinstellungen. | Aktiviert |
-| Bildformat | Öffnet die Auswahl für das Bildformat, etwa Automatik, Vollbild oder 4:3. | Aktiviert |
-| Bildschirm aus | Schaltet nur das Bild aus. Der Ton läuft weiter. | Deaktiviert |
-| Bildschirm ein | Aktiviert das Bild mit der Exit-Taste. Diese kann auch ein geöffnetes Menü schließen. | Deaktiviert |
-| Bildschirm ein/aus | Schaltet das Bild aus und wieder ein. Der Ton läuft weiter. | Aktiviert |
-| CEC-Einstellungen | Öffnet bei Google TV die Schnelleinstellungen. | Deaktiviert |
-| CEC-Gerätemenü | Ruft das Gerätemenü auf, bei Google TV den Startbildschirm. | Deaktiviert |
-| CEC-Kontextmenü | Fordert das Kontextmenü an. Bei Google TV war keine Wirkung sichtbar. | Deaktiviert |
-| CEC-Medienmenü | Fordert das Medienmenü an. Bei Google TV war keine Wirkung sichtbar. | Deaktiviert |
-| Dateimanager | Öffnet den Dateimanager zum Kopieren, Verschieben oder Löschen von Dateien. | Deaktiviert |
-| Demo-Menü | Öffnet die Auswahl „Ja“ oder „Nein“ für den Demomodus. | Deaktiviert |
-| DVB-Radio | Schaltet auf DVB-Radio um. Beim Topas wird das Bild nach einigen Sekunden dunkel. | Aktiviert |
-| Eingangsquelle | Zeigt die aktive Quelle an und wechselt zwischen Metz-TV und den verfügbaren externen Eingängen. | Aktiviert |
-| Einschalten | Schaltet den Fernseher per Wake-on-LAN ein. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Deaktiviert |
-| Equalizer | Öffnet den Equalizer zur Einstellung der einzelnen Frequenzbänder. | Aktiviert |
-| Exit – Menü verlassen | Schließt das Menü. | Aktiviert |
-| EPG – Programmübersicht | Öffnet die elektronische Programmzeitschrift auf dem Fernseher. | Aktiviert |
-| F1 | Ruft die am Fernseher für F1 hinterlegte Funktion auf. | Aktiviert |
-| F2 | Ruft die am Fernseher für F2 hinterlegte Funktion auf. | Aktiviert |
-| F3 | Ruft die am Fernseher für F3 hinterlegte Funktion auf. | Aktiviert |
-| Farbtaste Blau | Ruft die im aktuellen Menü blau markierte Funktion auf. | Aktiviert |
-| Farbtaste Gelb | Ruft die im aktuellen Menü gelb markierte Funktion auf. | Aktiviert |
-| Farbtaste Grün | Ruft die im aktuellen Menü grün markierte Funktion auf. | Aktiviert |
-| Farbtaste Rot | Ruft die im aktuellen Menü rot markierte Funktion auf. | Aktiviert |
-| Fernseher ein/aus | Schaltet den Fernseher ein oder ruft die Abschaltung auf. Bei HDMI-CEC kann eine Auswahl erscheinen. Nur mit hinterlegter LAN-MAC-Adresse verfügbar. | Aktiviert |
-| Fernsteuerung | Sendet Tasten für die Dashboard-Karte, Automatisierungen und Skripte. | Aktiviert |
-| Home | Öffnet und schließt die Funktionsübersicht. | Aktiviert |
-| Internetradio | Öffnet die Senderauswahl des Internetradios. | Aktiviert |
-| Kindersicherung | Öffnet das Menü der Kindersicherung. | Deaktiviert |
-| Lauter | Erhöht die Lautstärke um eine Stufe. | Aktiviert |
-| Lautsprechermenü | Öffnet die Auswahl „Ein“ oder „Aus“ für die Lautsprecher. | Deaktiviert |
-| Leiser | Verringert die Lautstärke um eine Stufe. | Aktiviert |
-| Mediaplayer – Alle Medien | Zeigt alle Medientypen an. | Aktiviert |
-| Mediaplayer – Fotos | Öffnet die Fotoübersicht. | Deaktiviert |
-| Mediaplayer – Musik | Öffnet die Musikliste. | Deaktiviert |
-| Mediaplayer – Videos | Öffnet die Videoliste. | Deaktiviert |
-| Menü | Öffnet das Fernsehmenü. | Aktiviert |
-| Mute | Schaltet den Ton stumm oder wieder ein. | Aktiviert |
-| Nach links | Bewegt die Auswahl nach links. | Aktiviert |
-| Nach oben | Bewegt die Auswahl nach oben. | Aktiviert |
-| Nach rechts | Bewegt die Auswahl nach rechts. | Aktiviert |
-| Nach unten | Bewegt die Auswahl nach unten. | Aktiviert |
-| Nächster Sender | Wechselt bei „Metz-TV“ zum nächsten Sender. | Aktiviert |
-| OK | Bestätigt die aktuelle Auswahl. | Aktiviert |
-| OLED-Klartextdisplay ein/aus | Schaltet die kleine OLED-Anzeige für Uhrzeit oder Sendernamen unterhalb des Bildschirms ein oder aus. Das Fernsehbild bleibt unverändert. | Aktiviert |
-| Pause | Pausiert die Archivwiedergabe oder setzt sie fort. | Aktiviert |
-| Portal | Öffnet das Internetportal. Erneutes Drücken lädt es neu. Exit führt zum TV-Bild zurück. | Aktiviert |
-| Programmspeicherplatz | Zeigt den ermittelten Programmplatz und wählt bei „Metz-TV“ einen Sender über seine Nummer (1–9999). | Aktiviert |
-| Rückwärts | Springt im Archiv zurück, zuerst 5 Sekunden, bei direkter Wiederholung jeweils 1 Minute. | Aktiviert |
-| Sleep-Timer | Öffnet das Menü für die automatische Abschaltung. | Aktiviert |
-| Sonderfunktionen abfragen | Zeigt unter „Diagnose“ die Anzahl und IDs der unterstützten Funktionen als Attribute an. | Deaktiviert |
-| Status aktualisieren | Fragt den Betriebszustand, die verfügbaren Eingänge und die aktive Quelle erneut ab. | Aktiviert |
-| Stopp | Beendet die Archivwiedergabe und kehrt ins Archiv zurück. Bei laufender Aufnahme öffnet sich das Auswahlmenü. | Aktiviert |
-| Toneinstellungen | Öffnet das Menü für Sprachverständlichkeit, Tonmodus, Tonspur und weitere Toneinstellungen. | Aktiviert |
-| TV-Betrieb | Wechselt zurück zum zuletzt gesehenen TV-Sender. | Aktiviert |
-| Untertitel | Öffnet kurz die Auswahl für Sprache oder „Aus“. | Aktiviert |
-| USB-Gerät abmelden | Öffnet den Abmeldedialog. Ohne USB-Gerät lässt sich der Hinweis mit OK oder Exit schließen. | Deaktiviert |
-| Videotext | Schaltet den Videotext ein oder aus. | Aktiviert |
-| Vorheriger Sender | Wechselt bei „Metz-TV“ zum vorherigen Sender. | Aktiviert |
-| Vorwärts | Springt im Archiv vorwärts, zuerst 5 Sekunden, bei direkter Wiederholung jeweils 1 Minute. | Aktiviert |
-| Wiedergabe | Startet oder setzt die Wiedergabe fort. Bei gespeicherter Position kann der Fernseher nach dem Startpunkt fragen. | Aktiviert |
-| Zurück | Geht im Menü eine Ebene zurück. | Aktiviert |
-
-Die Spalte „Standard“ gilt bei der ersten Einrichtung. Bereits gespeicherte Einstellungen bleiben bei einem Update erhalten. Um eine optionale Entität zu aktivieren, öffne **Einstellungen → Geräte & Dienste → Entitäten**, filtere nach deaktivierten Entitäten und wähle die gewünschte Entität deines Fernsehers aus. Aktiviere sie in den Entitätseinstellungen.
-
-## Installation über den Home Assistant Marketplace
+## Installation und Einrichtung
 
 [![HA-Metz im Marketplace oder HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=FMainz&repository=HA-Metz&category=integration)
 
-1. Öffne den Link und wähle deine Home-Assistant-Instanz. Ab Home Assistant 2026.11 öffnet sich der Marketplace, bei älteren Versionen das installierte HACS.
-2. Verbinde bei Bedarf GitHub und bestätige das Hinzufügen von `FMainz/HA-Metz` als Integration. Alternativ kannst du im Marketplace die Option „Über Link hinzufügen“ auswählen und die Adresse https://github.com/FMainz/HA-Metz eingeben.
-3. Installiere HA-Metz und starte Home Assistant neu.
-4. Schalte den Fernseher ein und wähle unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** den Eintrag **Metz Classic**. Gib die IPv4-Adresse und für Wake-on-LAN die MAC-Adresse des LAN-Anschlusses ein.
-> [!Note]
-> Die MAC-Adresse findest du unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**.
+1. Öffne den Link und wähle deine Home-Assistant-Instanz. Bestätige bei Bedarf das Hinzufügen von **FMainz/HA-Metz** als Integration.
+2. Wähle für den Betatest die Vorabversion **v0.2.0-beta.1** aus, installiere sie und starte Home Assistant neu.
+3. Schalte den Fernseher ein. Öffne in Home Assistant **Einstellungen → Geräte & Dienste → Integration hinzufügen** und suche nach **Metz Classic**.
+4. Gib die IP-Adresse des Fernsehers ein. Möchtest du ihn auch über Home Assistant einschalten, hinterlege zusätzlich die MAC-Adresse des LAN-Anschlusses.
+
+Am Topas findest du die MAC-Adresse unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**. Aktiviere zum Einschalten über das Netzwerk auch **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**.
+
+[Anleitung zur manuellen Installation](HANDBUCH.md#manuelle-installation-alternative)
+
+## Fernbedienung ins Dashboard einfügen
+
+Das Layout der Fernbedienungskarte wurde von ChatGPT erstellt.
+
+> [!IMPORTANT]
+> **Fernsteuerung für die Karte aktivieren**
 >
-> Zum Einschalten über Home Assistant muss Wake-on-LAN am Fernseher aktiviert sein. Die Einstellung findest du unter **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**.
+> Bei neu eingerichteten Fernsehern ist die Fernsteuerung bereits aktiv. Ist der Schiebeschalter „Tasten freigeben“ nach einem Update ausgegraut, öffne **Einstellungen → Geräte & Dienste → Entitäten** und suche nach „Fernsteuerung“. Öffne die Entität deines Metz-Fernsehers und aktiviere sie über das Zahnrad.
 
-> [!TIP]
-> Wenn nach einem Update und dem Neustart von Home Assistant noch alte Symbole oder Beschriftungen erscheinen, lade die Seite in Firefox mit **Strg + Umschalt + R** neu.
+1. Lade das Dashboard neu und wähle **Dashboard bearbeiten → Karte hinzufügen → Metz Fernbedienung**.
+2. Wenn du nur einen Metz-Fernseher eingerichtet hast, ist er schon ausgewählt. Bei mehreren Geräten wählst du den gewünschten Fernseher aus.
+3. Lass den Titel „Metz Classic“ stehen oder gib der Karte einen eigenen Namen. Speichere die Karte.
 
-## Manuelle Installation (Alternative)
+Das Ein/Aus-Symbol ist **grün** im Betrieb, **rot** im Standby und **grau**, wenn der Zustand unbekannt ist. Tippe auf **Ziffern & Funktionen**, um weitere Tasten einzublenden.
 
-Entpacke alternativ zur Installation über den Marketplace die Datei `ha-metz.zip` aus dem gewünschten [Release](https://github.com/FMainz/HA-Metz/releases) direkt nach `/config/custom_components/metz/`. Bei Verwendung des Quellcodes gilt folgende Anleitung.
+Bei HDMI (Dropdownmenü Quelle) zeigt die Karte den gewählten Eingang an. Für die Senderwahl und den Programmspeicherplatz wähle als Quelle **Metz-TV**.
 
-Kopiere den vollständigen Ordner `custom_components/metz` einschließlich aller Unterordner nach `/config/custom_components/metz`. Starte Home Assistant anschließend neu und suche unter Einstellungen → Geräte & Dienste → Integration hinzufügen nach Metz Classic.
+### Tastensperre
 
-Verwende möglichst eine feste IPv4-Adresse oder eine DHCP-Reservierung.
+Ist die Entität **Fernsteuerung** in der Integration deaktiviert, bleiben die Tasten und der Schiebeschalter auch bei eingeschaltetem Fernseher grau. Aktiviere zuerst die Entität wie oben beschrieben.
 
-## Direkte Bedienung
+Mit **Tasten freigeben** auf der Karte oder dem Schalter **Fernsteuerung** in Home Assistant gibst du die Tasten für alle Karten dieses Fernsehers frei. Schaltest du einen der beiden Schalter aus, sind die Tasten wieder gesperrt. Die Ein/Aus-Taste und die Quellenwahl bleiben bedienbar.
 
-### HDMI-CEC und Ausschalten
+Automatisierungen und Skripte können auch bei gesperrten Tasten über `remote.send_command` Befehle senden. Dafür muss die Entität **Fernsteuerung** aktiviert bleiben. Im Standby und beim Neustart der Integration wird die Sperre wieder aktiv.
 
-Bei aktivem Chromeplayer kann „Fernseher ein/aus“ einen Auswahldialog öffnen. Mit den Pfeiltasten „Nur CEC-Gerät abschalten“ wählen und mit OK bestätigen. Im Test mit dem Konsolentool ging der Chromeplayer in den Standby und der Topas kehrte zum vorherigen TV-Programm zurück. HA-Metz prüft nach dem Ausschaltbefehl kurzzeitig im Sekundentakt den Betriebszustand. Die Navigation bleibt bei eingeschaltetem TV verfügbar.
+## Weitere Hilfe
 
-Beim Chromeplayer an HDMI 1 wurden die Pfeiltasten weitergeleitet. Funktion 24 öffnete den Startbildschirm, Funktion 25 die Einstellungen. Im Standby blieben beide ohne sichtbare Wirkung. Weder die Quellenwahl in HA noch der direkte Befehl `hdmi 1` weckten ihn auf. Über die Funktionsübersicht gelang das Aufwecken einmal mit `quelle 0 → menu → back → home → down → down → ok → ok`. Die Folge hängt von der Menüposition ab.
+- Im [Handbuch](HANDBUCH.md) findest du alle Bedienelemente, Hinweise zu HDMI-CEC und Beispiele für Automatisierungen, Programmvorschau und Aufnahmetimer.
+- Die [Kartenanleitung](card/README.md) beschreibt die Einrichtung per YAML.
+- Was sich geändert hat, steht im [Versionsverlauf](CHANGELOG.md).
 
-### Bedienung am Topas 65TY91
-
-- **Bild-in-Bild** zeigt zunächst denselben Sender im kleinen Fenster. „Nächster Sender“ wechselt dort das Programm. „Zurück“ tauscht beide Bilder, auch in der Ansicht nebeneinander.
-- **Videotext** zeigt eine Seitenübersicht und ein kleines Livebild. OK öffnet „Komfort Funktionen“. Gelb vergrößert nacheinander die obere und untere Texthälfte und stellt beim dritten Druck die Normalgröße wieder her. Blau öffnet die Videotext-Anleitung.
-- **F1 bis F3** öffnen das jeweilige Menü. Dieselbe Taste oder „Zurück“ schließt es. Die Senderwechseltasten wechseln zyklisch zwischen den drei Menüs.
-- **Home** zeigt Inhalte, externe Signalquellen, Dienste und Einstellungen. Blau öffnet die zugehörige Anleitung.
-- **Archivwiedergabe** lässt sich mit Pause anhalten und mit Pause oder Wiedergabe fortsetzen. Nach einem Richtungswechsel beträgt der erste Sprung wieder fünf Sekunden.
-
-### Senderwahl
-
-Die Auswahlliste „Eingangsquelle“ und der Media Player zeigen die aktuell ausgewählte Eingangsquelle an.
-
-Für den Senderwechsel über den internen Tuner muss vorher „Metz-TV“ als Eingangsquelle ausgewählt sein.
-
-## Sender und Programmvorschau
-
-Bei „Metz-TV“ zeigt der Media Player den Sender des Hauptbilds und, soweit verfügbar, den Titel der laufenden Sendung. Ohne Programminformationen dient der Sendername als Titel. Bei externen Eingängen und im Standby entfallen diese Angaben.
-
-Die Integration liest die Senderliste direkt vom Fernseher und hält sie für eine Stunde im Arbeitsspeicher. Ein manueller Export ist nicht erforderlich. Der Programmplatz bezieht sich auf die erste belegte TV- bzw. Radioliste. Bei Favoritenlisten kann die Nummer abweichen. Fehlt die Zuordnung, bleibt das Eingabefeld leer. Die Senderwahl über Ziffern bleibt möglich.
-
-Nach dem Umschalten kann es etwa 15 Sekunden dauern, bis die Anzeige folgt. Die EPG-Daten werden beim Senderwechsel, zum errechneten Sendungsende und ansonsten etwa einmal pro Minute abgefragt. Für erkannte Radiosender entfällt die EPG-Abfrage.
-
-Unter **Entwicklerwerkzeuge → Zustände** findest du beim Media Player je nach Verfügbarkeit folgende Attribute für Automationen.
-
-| Attribut | Bedeutung |
-| --- | --- |
-| `media_content_type`, `media_channel` | Bei Senderempfang `channel` und die Senderanzeige mit Programmplatz, z. B. „4 · kabel eins“ |
-| `station_id`, `station_name` | Interne Sender-ID und Sendername |
-| `station_list`, `channel_number` | Referenzliste und Programmplatz |
-| `media_title`, `programme_start`, `programme_minutes` | Titel, Beginn in UTC und Dauer in Minuten |
-| `next_title`, `next_start_estimated`, `next_minutes` | Folgesendung, geschätzter Beginn in UTC und Dauer in Minuten |
-
-### EPG auf Anfrage
-
-Wähle unter **Entwicklerwerkzeuge → Aktionen** den Metz Media Player als Ziel. Beide Aktionen lesen nur Daten vom eingeschalteten Fernseher. Sie öffnen kein Menü. Im Feld **TV-Sender** lassen sich ein oder mehrere Sender nach Namen auswählen. **Alle TV-Sender** hat Vorrang und umfasst alle eindeutigen TV-Sender der eingelesenen Listen. Die Senderliste wird auch bei HDMI geladen. Falls die Auswahl nach dem Start noch leer ist, lade die HA-Seite nach dem Einlesen neu.
-
-Alternativ kannst du die interne `station_id` eingeben. Verwende nur eines der beiden Felder. Ohne Auswahl gilt im TV-Betrieb der Sender des Hauptbilds. Bei HDMI ist eine Auswahl oder ID erforderlich.
-
-Bei Einzelauswahl bleibt das bisherige Antwortformat erhalten. Mehrfachauswahl und „Alle“ liefern pro Gerät eine Liste `stations` mit Ergebnissen oder Fehlern je Sender und die Anzahl `remaining` der nicht abgefragten Sender. Die Abfragen laufen nacheinander. Bei vielen Sendern kann die Antwort groß werden und lange dauern. Teste zunächst mit wenigen Sendern und einem kurzen Zeitraum.
-
-- `metz.epg_details` liefert `current` und `next` mit Titel, Dauer in Minuten, Kurztext und Langtext. Der nächste Beginn ist eine Schätzung.
-- `metz.epg_schedule` liefert `events` für 1 bis 24 Stunden ab jetzt (Standard 6). Die laufende Sendung behält ihre ursprüngliche Startzeit.
-
-Beispiel für ein Skript. Ersetze die Entitäts-ID und Sender-ID durch deine Werte.
-
-```yaml
-sequence:
-  - action: metz.epg_schedule
-    target:
-      entity_id: media_player.metz_topas
-    data:
-      station_id: 61
-      hours: 12
-    response_variable: epg
-```
-
-Die Antwort ist nach Entitäts-ID gegliedert. Eine Sendung enthält `event_id`, `start`, `end`, `title`, `short` und `long`. Zeitangaben sind in UTC. Bei fehlenden EPG-Daten kann der Fernseher die Anfrage ablehnen.
-
-**Nur Sender mit EPG-Daten** (`only_with_data: true`) blendet bei Mehrfachauswahl und „Alle“ Fehler und leere Einträge aus. Die Anzahl der Abfragen bleibt gleich. Die Zusammenfassung `summary` enthält `requested` (angefordert), `with_data` (mit Programmdaten), `empty` (erfolgreich, aber leer) und `failed` (fehlgeschlagen). Zusammen mit `remaining` ergeben die letzten drei Werte die angeforderte Anzahl. Bei Fehlern bleiben Sendername und Programmplatz sichtbar, soweit bekannt. Der TV-Status `01 ff` zählt beim EPG als Fehler, da seine Ursache unklar ist.
-
-### Aufnahmetimer auslesen
-
-Unter **Entwicklerwerkzeuge → Aktionen → Aufnahmetimer auslesen** den Metz Media Player als Ziel wählen. Die Aktion `metz.get_timers` fragt den eingeschalteten Fernseher einmalig ab. Sie öffnet kein Menü und verändert keine Timer. Die Taste „Aufnahmetimer“ öffnet weiterhin das Menü am Gerät.
-
-Die Antwort pro Media Player enthält `count` und die nach Beginn sortierte Liste `timers`. Jeder Eintrag enthält `timer_id`, `event_id`, `channel_number` (Programmplatz), `title`, `short`, `start` und `end` in UTC. `window_state` vergleicht die aktuelle Uhrzeit mit dem Timerzeitraum.
-
-- `scheduled` – Beginn liegt in der Zukunft.
-- `in_window` – Beginn erreicht, Ende noch offen. Ob die Aufnahme tatsächlich läuft, lässt sich daraus nicht ableiten.
-- `elapsed` – Ende erreicht.
-
-### Aufnahmen am Fernseher
-
-„Aufnahme“ öffnet den Dialog mit den Daten der laufenden Sendung. OK bestätigte im Test die Aufnahme. Bei laufender Aufnahme öffnet die Taste „Aufnahme starten/beenden“. Dort lassen sich Aufnahmen beenden oder eine weitere Direktaufnahme starten. „Abbrechen“ war vorausgewählt. Vor dem Beenden den Titel prüfen.
-
-Für spätere Sendungen in der EPG-Liste nach links zum Kalender wechseln, darunter das Zeitfenster wählen und die Sendung zur Aufnahme auswählen. Im Aufnahmetimer (Funktion 6) öffnet Grün die globalen Einstellungen „Aufnahmen/EPG“, Gelb die Programmvorschau und Blau die Anleitung. Am Testgerät waren Vorlauf und AR-Nachlauf aus und fünf Minuten Nachlauf eingestellt.
-
-Beim Senderwechsel lief die erste Aufnahme weiter. `metz.get_timers` zeigte zwei parallele Aufnahmen mit eigenen Timer- und Ereignis-IDs. Nach dem manuellen Beenden beider Aufnahmen war die Liste leer. Bei einer verspätet gestarteten Direktaufnahme entsprachen Anfang und Ende den EPG-Zeiten ohne Nachlauf. Ob der Timer während des Nachlaufs sichtbar bleibt, ist noch offen.
-
-Beim Topas mit Firmware V2.33A wird die reine Timerantwort `01 ff` als leere Liste behandelt. Ein Verbindungsfehler wird als Fehler gemeldet.
-
-## Sonderfunktionen
-
-Die optionale Diagnose „Sonderfunktionen abfragen“ liest die verfügbaren Funktionen aus. Unter **Entwicklerwerkzeuge → Zustände** findest du beim Button die Anzahl (`function_count`), alle IDs (`function_ids`) und die noch unbekannten IDs (`unknown_ids`).
-
-Die nachfolgende Tabelle enthält die vom getesteten Metz Topas 65TY91 gemeldeten Sonderfunktionen. Je nach Gerätemodell und Firmwareversion können die verfügbaren Funktionen abweichen.
-
-Für die CEC-Menüs muss der passende HDMI-Eingang ausgewählt und das angeschlossene Gerät eingeschaltet sein. Welche Menüs sich öffnen, hängt vom Gerät ab. Beim getesteten Chromeplayer reichte die Eingangsumschaltung über Home Assistant zum Aufwecken nicht aus.
-
-| Funktionsnummer | Funktionsbeschreibung |
-| ---: | --- |
-| 1 | Mediaplayer – Videos |
-| 2 | Mediaplayer – Fotos |
-| 3 | Mediaplayer – Musik |
-| 4 | Aufnahme | Öffnet den Aufnahmedialog oder die Verwaltung laufender Aufnahmen. | Aktiviert |
-| Aufnahme-Archiv |
-| 5 | Mediaplayer – Alle Medien |
-| 6 | Aufnahmetimer |
-| 8 | Dateimanager |
-| 9 | Öffnet das Menü für das Bildformat. |
-| 10 | Untertitel |
-| 11 | Öffnet den Sleep-Timer. |
-| 12 | Automatische Einschaltzeit |
-| 13 | Automatische Ausschaltzeit |
-| 14 | Kindersicherung |
-| 15 | TV-Betrieb |
-| 16 | DVB-Radio |
-| 17 | Internetradio |
-| 18 | AV-Anschlüsse |
-| 19 | USB-Gerät abmelden |
-| 20 | Bedienungsanleitung |
-| 22 | Schaltet das Bild aus. Der Ton läuft weiter. |
-| 24 | CEC-Gerätemenü |
-| 25 | CEC-Einstellungen |
-| 26 | CEC-Medienmenü |
-| 27 | CEC-Kontextmenü |
-| 28 | Öffnet die Toneinstellungen. |
-| 30 | Server-Standby (im TV-Betrieb nicht verfügbar). |
-| 31 | Öffnet den 7-Band-Equalizer. |
-| 32 | 3D-Konfiguration (am Topas ohne sichtbare Wirkung). |
-| 33 | unbekannt |
-| 37 | OLED-Klartextdisplay ein/aus |
-| 38 | unbekannt |
-| 39 | Öffnet die Bildeinstellungen. |
-| 40 | unbekannt |
-| 41 | unbekannt |
-| 42 | unbekannt |
-| 43 | Öffnet das Lautsprechermenü (Ein/Aus). |
-| 44 | Öffnet das Demo-Menü (Ja/Nein). |
-| 45 | unbekannt |
-| 46 | unbekannt |
-
-## Fernsteuerung
-
-Bei neuen Einrichtungen ist die Fernsteuerung ab Alpha 8 aktiv. Bei bestehenden Geräten bleibt die bisherige Einstellung erhalten.
-
-Zum Aktivieren öffne **Einstellungen → Geräte & Dienste → Entitäten** und suche nach „Fernsteuerung“. Wähle die Entität deines Metz-Fernsehers aus und aktiviere sie in den Entitätseinstellungen.
-
-Mit dem Schalter „Fernsteuerung“ schaltest du den Fernseher ein und aus. Über dieselbe Entität kannst du in Automatisierungen und Skripten mit `remote.send_command` einzelne Tasten oder ganze Befehlssequenzen senden.
-
-Das folgende Beispiel öffnet das Menü, navigiert zwei Einträge nach unten und bestätigt die Auswahl mit OK. Zwischen den einzelnen Tastendrücken liegt jeweils eine halbe Sekunde. Welcher Menüpunkt ausgewählt wird, hängt von der Ausgangsposition ab.
-
-Ersetze `remote.metz_classic_remote` durch die Entitäts-ID deiner Fernsteuerung. Du findest sie auf der Geräteseite des Fernsehers in den Einstellungen der Entität.
-
-```yaml
-action: remote.send_command
-target:
-  entity_id: remote.metz_classic_remote
-data:
-  command:
-    - menu
-    - down
-    - down
-    - ok
-  delay_secs: 0.5
-```
-
-Für `remote.send_command` stehen folgende Tastennamen zur Verfügung.
-
-- **Ein- und Ausschalten** – `power`, `off`
-- **Menüs und Eingangsquelle** – `home`, `menu`, `epg`, `av`, `help`, `portal`, `text`, `pip`
-- **Funktionstasten** – `f1`, `f2`, `f3`
-- **Navigation** – `up`, `down`, `left`, `right`, `ok`, `back`, `exit`
-- **Lautstärke und Stummschaltung** – `vol_up`, `vol_down`, `mute`
-- **Senderwechsel** – `ch_up`, `ch_down`
-- **Zifferntasten** – `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`
-- **Wiedergabe und Aufnahme** – `play`, `pause`, `stop`, `rewind`, `forward`, `record`
-- **Farbtasten** – `red`, `green`, `yellow`, `blue`
-
-Bei der Archivwiedergabe pausiert `pause` die Wiedergabe und setzt sie beim nächsten Drücken fort.
-
-Die Tasten `mute` und `power` schalten jeweils um. Zum gezielten Ausschalten verwende `off`. Gedrückthalten wird noch nicht unterstützt.
+Wenn du ein anderes Metz-Modell ausprobierst, freue ich mich über [Rückmeldung auf GitHub](https://github.com/FMainz/HA-Metz/issues). Nenne bitte Modell, Firmware und die Funktionen, die du getestet hast.
 
 ## Lizenz
 

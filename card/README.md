@@ -6,13 +6,20 @@ Der Bereich „Ziffern & Funktionen“ ist beim Laden geschlossen und bleibt wä
 
 ## Einbindung
 
-Die Integration lädt die Karte automatisch mit dem Home-Assistant-Frontend. Nach dem Neustart die Seite neu laden. Unter **Dashboard bearbeiten → Karte hinzufügen → Metz Fernbedienung** Gerät und optionalen Titel wählen. Falls nötig die Entität „Fernsteuerung“ am selben Gerät aktivieren. Keine zusätzliche JavaScript-Ressource anlegen.
+> [!IMPORTANT]
+> **Fernsteuerung für die Karte aktivieren**
+>
+> Bei neu eingerichteten Fernsehern ist die Entität **Fernsteuerung** ab Alpha 8 standardmäßig aktiv. Ist bei eingeschaltetem Fernseher der Schiebeschalter „Tasten freigeben“ ausgegraut, öffne **Einstellungen → Geräte & Dienste → Entitäten** und suche nach „Fernsteuerung“. Aktiviere die Entität deines Metz-Fernsehers in den Entitätseinstellungen und lade das Dashboard neu.
+>
+> Der Schalter **Fernsteuerung** und **Tasten freigeben** auf der Karte steuern dieselbe Tastensperre. Auch bei ausgeschaltetem Schalter können Automatisierungen weiterhin über `remote.send_command` Tasten senden.
+
+Die Integration lädt die Karte automatisch mit dem Home-Assistant-Frontend. Nach dem Neustart die Seite neu laden. Unter **Dashboard bearbeiten → Karte hinzufügen → Metz Fernbedienung** Gerät und optionalen Titel wählen. Keine zusätzliche JavaScript-Ressource anlegen.
 
 Alternativ per YAML. Die Karte ermittelt die Fernsteuerung über die Gerätezuordnung. Eine explizite Angabe von `remote` bleibt möglich.
 
 ```yaml
 type: custom:metz-remote-card
-entity: media_player.wohnzimmer_metz_classic_192_168_5_91
+entity: media_player.metz_classic_wohnzimmer
 # remote: remote.deine_metz_fernsteuerung
 # name: Metz Topas
 ```

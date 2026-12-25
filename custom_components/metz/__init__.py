@@ -71,6 +71,7 @@ class Coordinator(DataUpdateCoordinator):
 
         self.mac = entry.data.get("mac")
         self.phase = "unknown"
+        self.card_unlocked = False
         self.shutdown = None
         self.started = None
         self.failures = 0
@@ -80,6 +81,7 @@ class Coordinator(DataUpdateCoordinator):
             self.screen.reset()
             self.muted = None
         if phase != "on":
+            self.card_unlocked = False
             self._clear_programme()
         self.phase = phase
         # Poll every 15 seconds in normal operation and every second during transitions.

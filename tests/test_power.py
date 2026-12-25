@@ -50,6 +50,15 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         self.m.monotonic.return_value = seconds
         return await self.c._async_update_data()
 
+    def test_standby_locks_card(self):
+        self.assertFalse(self.c.card_unlocked)
+        self.c.transition("on")
+        self.c.card_unlocked = True
+        self.c.transition("on")
+        self.assertTrue(self.c.card_unlocked)
+        self.c.transition("off")
+        self.assertFalse(self.c.card_unlocked)
+
     async def test_cec_chooser_and_return_to_tuner(self):
         self.c.tv.status.return_value = self.m.Status({}, 16, 0)
         self.c.data = await self.tick(0)

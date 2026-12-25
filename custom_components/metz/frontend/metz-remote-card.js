@@ -10,9 +10,21 @@ const keys = {
 };
 const icons = {power:'⏻',up:'▲',down:'▼',left:'◀',right:'▶',vol_up:'+',vol_down:'−',
   ch_up:'+',ch_down:'−',rewind:'◀◀',forward:'▶▶',play:'▶',pause:'Ⅱ',stop:'■',record:'●'};
+const tooltips = {
+  text:'Videotext', pip:'Bild in Bild', portal:'Internetdienste', epg:'Programmübersicht',
+  av:'externe Anschlüsse', back:'zurück', mute:'Mute/Stumm',
+  f1:'Funktionstaste 1', f2:'Funktionstaste 2', f3:'Funktionstaste 3'
+};
+// The standalone preview has no Home Assistant icon component.
+function symbol(icon, path) {
+  return `<ha-icon aria-hidden="true" icon="mdi:${icon}"></ha-icon><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${path}"/></svg>`;
+}
+icons.back = symbol('arrow-u-left-top', 'M9 3 4 8l5 5M4 8h11a6 6 0 0 1 0 12h-4');
+icons.mute = symbol('volume-off', 'M3 3l18 18M6 9H3v6h4l5 4v-7M9 7l3-2v5M16 5q6 4 3 11');
 function key(id) {
   const name = keys[id] || id;
-  return `<button data-key="${id}" title="${name}" aria-label="${name}">${icons[id] || name}</button>`;
+  const tooltip = tooltips[id] || name;
+  return `<button data-key="${id}" title="${tooltip}" aria-label="${tooltip}">${icons[id] || name}</button>`;
 }
 const row = ids => '<div class="row">'+ids.split(' ').map(key).join('')+'</div>';
 const layout = `<style>
@@ -27,6 +39,8 @@ section{padding:16px;border-radius:16px;background:linear-gradient(115deg,#11304
 .row,.deck,.pad,.rocker{display:grid;gap:7px;align-items:center}
 .row{grid-auto-flow:column;grid-auto-columns:1fr;margin-top:8px}
 button{color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;min-width:0;height:44px;font:600 14px system-ui;cursor:pointer;touch-action:manipulation;padding:0}
+button ha-icon:not(:defined),button ha-icon:defined + svg{display:none}
+button svg,button ha-icon{vertical-align:middle;pointer-events:none}
 button:hover{background:color-mix(in srgb,currentColor 14%,transparent)}
 button:active{transform:scale(.94)}button:focus-visible,summary:focus-visible{outline:3px solid #1cb2ba}
 button:disabled{opacity:.42;cursor:default}
@@ -39,7 +53,9 @@ button[data-key=power]:disabled{opacity:1}
 .rocker button{font-size:23px;height:53px}
 .pad{grid-template-columns:repeat(3,1fr);gap:3px;background:#172f42;color:#fff;border-radius:42px;padding:5px}
 .pad button{border-radius:50%;background:transparent;height:48px}
-.pad button:hover{background:#ffffff24}.pad [data-key=ok]{background:#71e1d3;color:#0c3341}
+.pad button ha-icon:not(:defined),button ha-icon:defined + svg{display:none}
+button svg,button ha-icon{vertical-align:middle;pointer-events:none}
+button:hover{background:#ffffff24}.pad [data-key=ok]{background:#71e1d3;color:#0c3341}
 .pad [data-key=up]{grid-column:2}.pad [data-key=left]{grid-column:1}.pad [data-key=down]{grid-column:2}
 .colors button:before{content:'';display:block;width:52%;height:7px;background:var(--ink);border-radius:6px;margin:auto}
 [data-key=red]{--ink:#ee5454}[data-key=green]{--ink:#26b77c}[data-key=yellow]{--ink:#edb720}[data-key=blue]{--ink:#408cf4}
@@ -53,9 +69,16 @@ summary::after{content:'⌄';margin-left:auto;font-size:20px;line-height:1;trans
 details[open] summary::after{transform:rotate(180deg)}
 summary{display:flex;align-items:center;list-style:none;padding:12px;font-weight:600;cursor:pointer}output{display:block;font-size:12px;overflow-wrap:anywhere}
 @container(max-width:290px){button{font-size:12px}.row{gap:4px}.deck{gap:4px}}
+.unlock{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:6px 0}
+.unlock input{appearance:none;width:42px;height:24px;border-radius:12px;background:var(--secondary-text-color,#777);cursor:pointer}
+.unlock input:before{content:"";display:block;width:18px;height:18px;margin:3px;border-radius:50%;background:white}
+.unlock input:checked{background:var(--primary-color,#007fad)}
+.unlock input:checked:before{transform:translateX(18px)}
+.unlock input:disabled{opacity:.42;cursor:default}
 </style>
 <ha-card><main><header><b></b>${key('power')}</header>
 <section><div id="station"></div><h2></h2><div id="next"></div><label>Quelle<select aria-label="Eingangsquelle"></select></label></section>
+<label class="unlock">Tasten freigeben<input type="checkbox" role="switch" disabled></label>
 <details><summary><span>123</span> Ziffern &amp; Funktionen</summary>
 ${row('1 2 3')+row('4 5 6')+row('7 8 9')+row('text 0 pip')+row('f1 f2 f3')+row('portal help')}</details>
 ${row('av home menu epg')}
@@ -140,6 +163,21 @@ class MetzRemoteCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({mode:'open'}).innerHTML = layout;
+    this.unlock = this.shadowRoot.querySelector('.unlock input');
+    this.unlock.onchange = async () => {
+      const service = this.unlock.checked ? 'turn_on' : 'turn_off';
+      this.error = '';
+      this.unlocking = true;
+      this.render();
+      try {
+        await this.ha.callService('remote', service, {entity_id: this.remoteId});
+      } catch (e) {
+        this.error = e.message || 'Tastensperre konnte nicht geändert werden.';
+      } finally {
+        this.unlocking = false;
+        this.render();
+      }
+    };
     this.sourcePicker = this.shadowRoot.querySelector('select');
     this.sourcePicker.onchange = () => this.chooseSource(this.sourcePicker.value);
     this.shadowRoot.addEventListener('click', event => {
@@ -162,7 +200,9 @@ class MetzRemoteCard extends HTMLElement {
     const a = player?.attributes || {};
     const on = player && !['off','unavailable','unknown'].includes(player.state);
     const off = player?.state === 'off';
-    const ready = remote?.state === 'on' && on;
+    const ready = on && ['on', 'off'].includes(remote?.state);
+    this.unlock.disabled = !ready || !!this.unlocking;
+    this.unlock.checked = ready && remote.state === 'on';
     const show = (selector, value) => {
       const el = this.shadowRoot.querySelector(selector);
       if (el.textContent !== value) el.textContent = value;
@@ -197,7 +237,7 @@ class MetzRemoteCard extends HTMLElement {
       : on && !ready ? 'Fernsteuerung nicht verfügbar.' : ''));
     for (const b of this.shadowRoot.querySelectorAll('button')) {
       b.disabled = b.dataset.key === 'power'
-        ? !(on || (off && (a.supported_features & 128))) : !ready;
+        ? !(on || (off && (a.supported_features & 128))) : this.unlock.disabled || !this.unlock.checked;
     }
   }
   async chooseSource(source) {
