@@ -26,6 +26,9 @@ sender       Sender-ID des Hauptbilds abfragen (Diagnose, bis 15 s)
 sender 61    Hauptbild per Sender-ID wechseln (kein Programmplatz)
 senderliste  Senderliste vom TV als lokale .mst50-Datei exportieren
 timer        Vorhandene Timer nur auslesen
+timeranlegen <Sender-ID> <+Minuten|ISO-Zeit mit Offset> <Dauer in Minuten>
+             Experiment: zukünftigen Timer nach Bestätigung anlegen
+timerloeschen <Timer-ID>  Experiment: ausgewählten zukünftigen Timer nach Bestätigung löschen
 epginfo      Jetzt und danach im Hauptbild abfragen, ohne Menü
 epginfo 61   EPG für Sender-ID 61 lesen, ohne umzuschalten
 epgdetail [ID]  Jetzt und danach mit Kurz- und Langbeschreibung lesen
@@ -172,6 +175,85 @@ def show_epg(host, station, *, details=False):
             print(f"{label} · Langinfo: {long_text or '–'}")
 
 
+def _timer_start(value):
+    if value.startswith("+") and value[1:].isascii() and value[1:].isdecimal():
+        return int(time.time()) + int(value[1:]) * 60
+    try:
+        start = datetime.fromisoformat(value.upper())
+    except ValueError as exc:
+        raise ValueError("Start als +Minuten oder ISO-Zeit mit UTC-Offset angeben.") from exc
+    if start.tzinfo is None or start.microsecond:
+        raise ValueError("ISO-Zeit mit UTC-Offset und ohne Sekundenbruchteile angeben.")
+    return int(start.timestamp())
+
+
+def create_test_timer(host, station, start, duration):
+    if not (1 <= station <= 65535 and 1 <= duration <= 65535
+            and time.time() < start <= 0xFFFFFFFF - duration * 60):
+        raise ValueError("Gültige Sender-ID, zukünftigen Start und positive Dauer angeben.")
+    before = {timer.timer_id for timer in native.get_timers(host)}
+    show_station(station)
+    print(f"Start {datetime.fromtimestamp(start):%d.%m.%Y %H:%M:%S}, Dauer {duration} min")
+    if input("Timer wirklich anlegen? [ja/N] ").strip().lower() != "ja":
+        print("Abgebrochen.")
+        return
+    if start <= time.time():
+        raise ValueError("Startzeit liegt nicht mehr in der Zukunft.")
+    try:
+        timer_id = native.create_timer(host, station, start, duration, trace=print)
+    except (MetzError, OSError) as exc:
+        raise MetzError(f"{exc}. Timerliste prüfen, nicht blind erneut anlegen.") from exc
+    print(f"TV meldet Timer-ID {timer_id}. Prüfe Timerliste …")
+    if timer_id in before:
+        print("Diese ID war schon vorhanden; kein neuer Timer nachgewiesen.")
+        return
+    try:
+        after = native.get_timers(host)
+    except (MetzError, OSError) as exc:
+        raise MetzError(f"Timer-ID {timer_id} gemeldet, Kontrolle fehlgeschlagen: {exc}. "
+                        "Mit timer prüfen, nicht erneut anlegen.") from exc
+    match = next((timer for timer in after if timer.timer_id == timer_id), None)
+    if match is None:
+        print("Timer noch nicht in der Liste bestätigt. Mit timer erneut prüfen.")
+        return
+    print(f"Timer {match.timer_id} vorhanden: {match.title or '–'} "
+          f"(Programm {match.program}, {datetime.fromtimestamp(match.start):%d.%m. %H:%M:%S} "
+          f"bis {datetime.fromtimestamp(match.end):%d.%m. %H:%M:%S}).")
+    if (match.start, match.end) != (start, start + duration * 60):
+        print("Zeitfenster weicht vom Auftrag ab; Vor-/Nachlauf oder Rundung prüfen.")
+
+
+def delete_test_timer(host, timer_id):
+    if not 1 <= timer_id <= 0xFFFFFFFF:
+        raise ValueError("Ungültige Timer-ID")
+    before = native.get_timers(host)
+    timer = next((entry for entry in before if entry.timer_id == timer_id), None)
+    if timer is None or timer.start <= time.time():
+        raise ValueError("Nur vorhandene, zukünftige Timer können mit diesem Testbefehl gelöscht werden.")
+    print(f"Timer {timer_id}: {timer.title or '–'} · Programm {timer.program} · "
+          f"{datetime.fromtimestamp(timer.start):%d.%m.%Y %H:%M:%S}")
+    if input("Diesen Timer wirklich löschen? [ja/N] ").strip().lower() != "ja":
+        print("Abgebrochen.")
+        return
+    # Re-check the exact entry after the operator confirms; never stop a live recording.
+    current = native.get_timers(host)
+    if timer not in current or timer.start <= time.time():
+        raise ValueError("Timer hat sich geändert oder bereits begonnen; das Löschen ist gesperrt.")
+    try:
+        native.delete_timer(host, timer_id, trace=print)
+    except (MetzError, OSError) as exc:
+        raise MetzError(f"{exc}. Timerliste prüfen, nicht blind erneut löschen.") from exc
+    try:
+        after = native.get_timers(host)
+    except (MetzError, OSError) as exc:
+        raise MetzError(f"Löschen vom TV bestätigt, Kontrolle fehlgeschlagen: {exc}. "
+                        "Mit timer prüfen, nicht erneut löschen.") from exc
+    if any(entry.timer_id == timer_id for entry in after):
+        print("Timer weiterhin in der Liste; Ergebnis noch nicht bestätigt.")
+    else:
+        print(f"Timer {timer_id} ist nicht mehr in der Timerliste.")
+
+
 def command(tv, mac, line):
     cmd = line.lower().split()
     if not cmd:
@@ -199,6 +281,14 @@ def command(tv, mac, line):
         else:
             raise ValueError(f"Verwendung: {cmd[0]} [Sender-ID]")
         show_epg(tv.host, station, details=cmd[0] == "epgdetail")
+    elif cmd[0] == "timeranlegen":
+        if len(cmd) != 4 or not all(cmd[i].isascii() and cmd[i].isdecimal() for i in (1, 3)):
+            raise ValueError("Verwendung: timeranlegen <Sender-ID> <+Minuten|ISO-Zeit> <Dauer Minuten>")
+        create_test_timer(tv.host, int(cmd[1]), _timer_start(cmd[2]), int(cmd[3]))
+    elif cmd[0] in ("timerloeschen", "timerlöschen"):
+        if len(cmd) != 2 or not (cmd[1].isascii() and cmd[1].isdecimal()):
+            raise ValueError("Verwendung: timerloeschen <Timer-ID>")
+        delete_test_timer(tv.host, int(cmd[1]))
     elif cmd == ["timer"]:
         timers = native.get_timers(tv.host, trace=print)
         if not timers:

@@ -259,6 +259,43 @@ def get_timers(host, *, trace=None):
     return sorted(timers, key=lambda timer: timer.start)
 
 
+def _timer_response(reply, length, action):
+    """Check the status and exact payload length, not just the transport ACK."""
+    data = reply[7:]
+    if len(data) < 2:
+        raise MetzError(f"{action}: unvollständige Timerantwort")
+    if data[:2] != bytes(2):
+        raise MetzError(f"{action}: TV meldet Fehler (Status {data[:2].hex(' ')})")
+    if len(data) != length:
+        raise MetzError(f"{action}: unerwartete Timerantwort ({len(data)} Datenbytes)")
+    return data[2:]
+
+
+def create_timer(host, station_id, start_utc, duration_minutes, *, trace=None):
+    """Create one timer (MGF6XX V1.1.10, 4.11, 0x0098).
+
+    A timeout is ambiguous: consult get_timers before attempting a retry.
+    """
+    if not (type(station_id) is int and 1 <= station_id <= 0xFFFF):
+        raise ValueError("Ungültige Sender-ID")
+    if not (type(start_utc) is int and 1 <= start_utc <= 0xFFFFFFFF):
+        raise ValueError("Ungültiger UTC-Startzeitpunkt")
+    if not (type(duration_minutes) is int and 1 <= duration_minutes <= 0xFFFF
+            and start_utc + duration_minutes * 60 <= 0xFFFFFFFF):
+        raise ValueError("Ungültige Aufnahmedauer")
+    payload = struct.pack(">BHIH", 1, station_id, start_utc, duration_minutes)
+    reply = mecari(host, 0x0098, payload, trace=trace)
+    return int.from_bytes(_timer_response(reply, 6, "Timer anlegen"), "big")
+
+
+def delete_timer(host, timer_id, *, trace=None):
+    """Delete the specifically selected timer (MGF6XX V1.1.10, 4.14, 0x009B)."""
+    if not (type(timer_id) is int and 1 <= timer_id <= 0xFFFFFFFF):
+        raise ValueError("Ungültige Timer-ID")
+    reply = mecari(host, 0x009B, struct.pack(">BI", 1, timer_id), trace=trace)
+    _timer_response(reply, 2, "Timer löschen")
+
+
 def get_station_list(host, *, trace=None):
     """Export the TV's MST50 file without changing the tuned station."""
     reply = mecari(host, 0x00EA, trace=trace)

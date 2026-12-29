@@ -205,6 +205,45 @@ Beim Senderwechsel lief die erste Aufnahme weiter. `metz.get_timers` zeigte zwei
 
 Beim Topas mit Firmware V2.33A wird die reine Timerantwort `01 ff` als leere Liste behandelt. Ein Verbindungsfehler wird als Fehler gemeldet.
 
+### Experimentelle direkte Timerprogrammierung (Testkonsole, noch nicht in HA freigegeben)
+
+Die Metz-Protokollspezifikation MGF6XX V1.1.10 dokumentiert das Anlegen
+(`0x0098`, Abschnitt 4.11) mit Sender-ID, UTC-Start und Dauer in Minuten
+sowie das Löschen (`0x009B`, Abschnitt 4.14) anhand der Timer-ID.
+Die Befehle und Antwortprüfungen wurden mit simulierten Nachrichten
+(109 Tests bestanden) und am 29.12.2026 auf Topas 65TY91 mit V2.33A
+erfolgreich geprüft. Der TV legte einen fünfminütigen Testtimer für
+Sender-ID 90 (Das Erste HD, Programmplatz 1) an, meldete eine neue
+Timer-ID, ordnete den EPG-Titel zu und übernahm das angeforderte
+Zeitfenster sekundengenau. Der Timer wurde vor Beginn über dieselbe ID
+gelöscht und war anschließend nicht mehr in der Liste. Die bestehende
+HA-Integration ist unverändert; die Schreibbefehle sind zunächst nur
+in der Testkonsole verfügbar.
+
+Wenn der Fernseher ohnehin eingeschaltet ist, kann in `tools/metz_test.py`
+zunächst `timer` die vorhandene Liste lesen. Ein Beispiel für einen
+bewusst in der Zukunft geplanten, kurzen Testtimer (Sender-ID vorher prüfen):
+
+```text
+timeranlegen 61 +60 5
+```
+
+Der Befehl zeigt Sender, Start in einer Stunde und fünf Minuten Dauer;
+erst die Eingabe `ja` sendet den Schreibbefehl. Die zurückgemeldete
+Timer-ID anschließend mit `timer` und dem Aufnahmetimer am TV überprüfen.
+Alternativ ist eine absolute ISO-Zeit mit UTC-Offset möglich, beispielsweise
+`2026-12-29T20:15+01:00` (eine zukünftige Zeit wählen).
+Den bestätigten, eigenen Testtimer vor Beginn wieder entfernen:
+
+```text
+timerloeschen <Timer-ID>
+```
+
+Der Testbefehl prüft die Timerliste, zeigt den ausgewählten Eintrag und
+verlangt eine erneute ausdrückliche Bestätigung. Er löscht keine bereits
+begonnene Aufnahme. Bei Timeout oder unklarem Resultat zuerst die Timerliste
+prüfen, nicht blind wiederholen. Keine bestehenden Timer für den Test löschen.
+
 ## Sonderfunktionen
 
 Die optionale Diagnose „Sonderfunktionen abfragen“ liest die verfügbaren Funktionen aus. Unter **Entwicklerwerkzeuge → Zustände** findest du beim Button die Anzahl (`function_count`), alle IDs (`function_ids`) und die noch unbekannten IDs (`unknown_ids`).
