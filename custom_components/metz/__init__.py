@@ -1,11 +1,20 @@
 """Set up and unload the local Metz Classic integration."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from .const import DOMAIN, PLATFORMS
 from .coordinator import Coordinator
 from .schedule_cache import ScheduleCache
 from .services import register_services, update_choices
 
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.typing import ConfigType
 
-async def async_setup(hass, config):
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if "frontend" in hass.config.components:
         from pathlib import Path
         from homeassistant.components.frontend import add_extra_js_url
@@ -23,7 +32,7 @@ async def async_setup(hass, config):
     return True
 
 
-async def async_setup_entry(hass, entry):
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[Coordinator]) -> bool:
     from homeassistant.helpers.storage import Store
     coordinator = Coordinator(hass, entry)
     coordinator.schedule_cache = ScheduleCache(Store(hass, 1, f"metz.epg.{entry.entry_id}"))
@@ -40,7 +49,7 @@ async def async_setup_entry(hass, entry):
     return True
 
 
-async def async_unload_entry(hass, entry):
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry[Coordinator]) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         hass.data[DOMAIN].pop(entry.entry_id, None)

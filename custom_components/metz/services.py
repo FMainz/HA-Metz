@@ -1,4 +1,8 @@
 """Register Home Assistant actions and update their station selectors."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import voluptuous as vol
 from homeassistant.core import SupportsResponse
 from homeassistant.helpers.service import async_register_platform_entity_service, async_set_service_schema
@@ -8,6 +12,9 @@ from .const import (
     EPG_MAX_HOURS, EPG_MIN_HOURS, STATION_ID_MAX, STATION_ID_MIN,
 )
 from .schedule_cache import MAX_DAYS
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 
 def _epg_number_field(minimum, maximum, **description):
@@ -46,7 +53,7 @@ def _epg_action_fields(options):
         yield action, fields
 
 
-def update_choices(hass):
+def update_choices(hass: HomeAssistant) -> None:
     """The HA action description is shared by all configured TVs."""
     devices = hass.data.get(DOMAIN, {})
     all_label = "Alle TV-Sender" if hass.config.language == "de" else "All TV stations"
@@ -64,7 +71,7 @@ def update_choices(hass):
         })
 
 
-def _whole_number(value):
+def _whole_number(value: object) -> int:
     # Number selectors may supply integral floats. Never truncate fractions,
     # treat booleans as timer IDs, or accept a nonnumeric string.
     if type(value) is int:
@@ -76,7 +83,7 @@ def _whole_number(value):
     raise vol.Invalid("Expected a whole number")
 
 
-def register_services(hass):
+def register_services(hass: HomeAssistant) -> None:
     """Register entity actions once during integration setup."""
     for action, definitions in _epg_action_fields([]):
         schema = {

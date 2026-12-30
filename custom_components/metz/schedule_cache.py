@@ -1,11 +1,23 @@
 """Persistent, bounded EPG cache per television; never wakes or tunes it."""
+from __future__ import annotations
+
 import asyncio
 import logging
 from time import time
+from typing import TYPE_CHECKING, Literal
 
 from . import mecari
 from .client import MetzError
-from .guide import _utc, _timer_start
+from .guide import TimerData, _utc, _timer_start
+from .power import PowerPhase
+
+if TYPE_CHECKING:
+    from .coordinator import Coordinator
+
+ManualEpgStatus = Literal[
+    "checking", "waking", "refreshing", "standby", "returning",
+    "error", "kept_on", "complete",
+]
 
 MAX_DAYS = 7
 MAX_EVENTS = 512
@@ -47,17 +59,17 @@ class ScheduleCache:
         self.catalog = []
         self.timers = None
         self.timer_sampled_at = None
-        self.next_timer_poll = 0
+        self.next_timer_poll: float = 0
         self.generation = 0
-        self.next_refresh = 0
+        self.next_refresh: float = 0
         self.refreshing = False
         self.refresh_done = 0
         self.refresh_total = 0
         self.storage_error = False
         self.manual_busy = False
-        self.manual_status = None
-        self.manual_initial_power = None
-        self.manual_message = None
+        self.manual_status: ManualEpgStatus | None = None
+        self.manual_initial_power: PowerPhase | None = None
+        self.manual_message: str | None = None
         self.manual_keep_on = False
 
     async def load(self):
@@ -102,7 +114,7 @@ class ScheduleCache:
         else:
             self.storage_error = False
 
-    async def replace_timers(self, timers):
+    async def replace_timers(self, timers: list[TimerData]) -> None:
         """Keep the last confirmed full timer list even during standby."""
         async with self.lock:
             rows = [{k: v for k, v in timer.items() if k != "window_state"}
@@ -113,7 +125,7 @@ class ScheduleCache:
             if changed:
                 await self._save()
 
-    async def forget_timer(self, timer_id):
+    async def forget_timer(self, timer_id: int) -> None:
         async with self.lock:
             if self.timers is not None:
                 rows = [t for t in self.timers if t["timer_id"] != timer_id]
@@ -182,7 +194,7 @@ class ScheduleCache:
                 "manual_initial_power": self.manual_initial_power,
                 "manual_message": self.manual_message}
 
-    async def refresh(self, coordinator):
+    async def refresh(self, coordinator: Coordinator) -> None:
         if self.refreshing or not self.watched or coordinator.phase != "on":
             return
         self.refreshing = True

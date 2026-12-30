@@ -1,8 +1,13 @@
 """Transition timing for a Metz TV. All timestamps are monotonic seconds."""
+from __future__ import annotations
+
 import asyncio
+from typing import Literal
+
+PowerPhase = Literal["unknown", "off", "turning_on", "on", "turning_off"]
 
 
-async def ping(host):
+async def ping(host: str) -> bool | None:
     """Return None if the system has no usable ping command."""
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -23,12 +28,12 @@ async def ping(host):
 
 
 class Shutdown:
-    def __init__(self, now):
+    def __init__(self, now: float) -> None:
         self.started = now
-        self.silent_since = None
+        self.silent_since: float | None = None
         self.pending = False
 
-    def ready(self, now, reachable):
+    def ready(self, now: float, reachable: bool | None) -> bool:
         # The Topas can briefly respond again during shutdown. Each reply restarts
         # the 10-second silence window before we consider sending WoL.
         if reachable:

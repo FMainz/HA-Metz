@@ -1,9 +1,13 @@
 """Coordinate television state, controls and EPG updates."""
+from __future__ import annotations
+
 import asyncio
+from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
 import logging
 from time import monotonic, time
+from typing import TYPE_CHECKING, Literal, TypedDict, TypeVar, cast
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -12,18 +16,39 @@ from .const import DOMAIN
 # Status und Fernbedienung nutzen RCRService über SOAP, Sonderfunktionen mecari über TCP.
 from .client import Client, MetzError, Status
 from .mecari import execute, get_station_id, get_timers, tune_station, get_epg_events
-from .guide import Guide, Programme, create_recording_timer, read_timers, _timer_start
-from .schedule_cache import station_catalog
-from .power import Shutdown, ping
+from .guide import (
+    Guide, Programme, TimerCreateResult, create_recording_timer, read_timers, _timer_start,
+)
+from .schedule_cache import ScheduleCache, station_catalog
+from .power import PowerPhase, Shutdown, ping
 from .wol import wake
 from .screen import ScreenToggle
 from .services import update_choices
 
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
+
+_CommandArg = TypeVar("_CommandArg")
+_CommandResult = TypeVar("_CommandResult")
+PowerResult = Literal["standby", "kept_on", "unchanged"]
+
 _LOGGER = logging.getLogger(__name__)
 
 
-class Coordinator(DataUpdateCoordinator):
-    def __init__(self, hass, entry):
+class StationSelection(TypedDict):
+    station_id: int
+    station_name: str
+
+
+class RecordingResult(TimerCreateResult):
+    power_result: PowerResult
+
+
+class Coordinator(DataUpdateCoordinator[Status]):
+    """Own state transitions and serialized or background operations for one TV."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry[Coordinator]) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN,
                          config_entry=entry, update_interval=timedelta(seconds=15))
         self.tv = Client(entry.data["host"])
@@ -33,24 +58,24 @@ class Coordinator(DataUpdateCoordinator):
         self.watch_lock = asyncio.Lock()
         self.record_lock = asyncio.Lock()
         self.guide = Guide(self.tv.host)
-        self.programme = None
-        self._guide_task = None
-        self.schedule_cache = None
-        self._schedule_task = None
+        self.programme: Programme | None = None
+        self._guide_task: asyncio.Task[None] | None = None
+        self.schedule_cache: ScheduleCache | None = None
+        self._schedule_task: asyncio.Task[None] | None = None
         self._control_revision = 0
         self._generation = 0
         self.lock = asyncio.Lock()
         self.screen = ScreenToggle()
-        self.muted = None
+        self.muted: bool | None = None
 
-        self.mac = entry.data.get("mac")
-        self.phase = "unknown"
+        self.mac: str | None = entry.data.get("mac")
+        self.phase: PowerPhase = "unknown"
         self.card_unlocked = False
-        self.shutdown = None
-        self.started = None
+        self.shutdown: Shutdown | None = None
+        self.started: float | None = None  # monotonic Wake-on-LAN start
         self.failures = 0
 
-    def transition(self, phase):
+    def transition(self, phase: PowerPhase) -> None:
         if phase == "on" and self.phase != "on" and self.schedule_cache:
             self.schedule_cache.next_refresh = 0
             self.schedule_cache.next_timer_poll = 0
@@ -64,12 +89,12 @@ class Coordinator(DataUpdateCoordinator):
         # Poll every 15 seconds in normal operation and every second during transitions.
         self.update_interval = timedelta(seconds=1 if phase.startswith("turning") else 15)
 
-    async def _wake(self):
+    async def _wake(self) -> None:
         await self.hass.async_add_executor_job(wake, self.mac)
         self.started = monotonic()
         self.transition("turning_on")
 
-    async def turn_on(self):
+    async def turn_on(self) -> None:
         self._control_revision += 1
         if not self.mac:
             raise HomeAssistantError("Wake-on-LAN requires a configured MAC address")
@@ -87,10 +112,10 @@ class Coordinator(DataUpdateCoordinator):
             self.async_set_updated_data(Status({}, None, None))
 
     @property
-    def tuner_active(self):
+    def tuner_active(self) -> bool:
         return self.phase == "on" and self.data is not None and self.data.active == 0
 
-    async def select_channel(self, digits):
+    async def select_channel(self, digits: str) -> None:
         self._control_revision += 1
         if not (1 <= len(digits) <= 4 and digits.isascii() and digits.isdecimal()
                 and int(digits) > 0):
@@ -106,10 +131,10 @@ class Coordinator(DataUpdateCoordinator):
             except MetzError as exc:
                 raise HomeAssistantError(str(exc)) from exc
 
-    async def special(self, number):
+    async def special(self, number: int) -> None:
         await self.command(partial(execute, self.tv.host), number)
 
-    async def mute(self, target=None):
+    async def mute(self, target: bool | None = None) -> None:
         """Share the last inferred state across the player, remote and button."""
         self._control_revision += 1
         async with self.lock:
@@ -126,7 +151,9 @@ class Coordinator(DataUpdateCoordinator):
             self.muted = not self.muted
             self.async_update_listeners()
 
-    async def command(self, method, value):
+    async def command(
+        self, method: Callable[[_CommandArg], _CommandResult], value: _CommandArg
+    ) -> _CommandResult | None:
         self._control_revision += 1
         if method == self.tv.key and value == "mute":
             return await self.mute()
@@ -139,7 +166,7 @@ class Coordinator(DataUpdateCoordinator):
                 self._note_shutdown()
             return result
 
-    def _note_shutdown(self):
+    def _note_shutdown(self) -> None:
         self.started = None
         self.failures = 0
         self.shutdown = Shutdown(monotonic())
@@ -151,11 +178,11 @@ class Coordinator(DataUpdateCoordinator):
             self.transition("turning_off")
             self.async_set_updated_data(Status({}, None, None))
 
-    def _clear_programme(self):
+    def _clear_programme(self) -> None:
         self._generation += 1
         self.programme = None
 
-    async def _read_programme(self, generation):
+    async def _read_programme(self, generation: int) -> None:
         # No SOAP lock while the optional TCP service is busy or unavailable.
         previous = self.guide.stations
         if self.tuner_active:
@@ -169,7 +196,7 @@ class Coordinator(DataUpdateCoordinator):
             self.programme = result
             self.async_update_listeners()
 
-    def _schedule_epg_refresh(self):
+    def _schedule_epg_refresh(self) -> None:
         cache = self.schedule_cache
         if (cache and cache.watched and self.phase == "on" and not self.shutdown
                 and not self.record_lock.locked()
@@ -179,11 +206,13 @@ class Coordinator(DataUpdateCoordinator):
             self._schedule_task = self._entry.async_create_background_task(
                 self.hass, cache.refresh(self), "Metz cached EPG")
 
-    def _check_watch_intent(self, revision):
+    def _check_watch_intent(self, revision: int) -> None:
         if revision != self._control_revision:
             raise HomeAssistantError("Senderwahl durch eine andere TV-Bedienung abgebrochen.")
 
-    async def _wait_watch_status(self, predicate, revision, seconds):
+    async def _wait_watch_status(
+        self, predicate: Callable[[], bool], revision: int, seconds: float
+    ) -> None:
         deadline = asyncio.get_running_loop().time() + seconds
         while asyncio.get_running_loop().time() < deadline:
             self._check_watch_intent(revision)
@@ -193,7 +222,7 @@ class Coordinator(DataUpdateCoordinator):
             await self.async_refresh()
         raise HomeAssistantError("Fernseher oder gewünschte Quelle hat nicht rechtzeitig geantwortet.")
 
-    async def watch_station(self, station_id, wake_if_off):
+    async def watch_station(self, station_id: int, wake_if_off: bool) -> StationSelection:
         """Switch to live TV using confirmed states, not fixed startup delays."""
         if type(station_id) is not int or not 1 <= station_id <= 65535:
             raise HomeAssistantError("Ungültige Sender-ID.")
@@ -267,8 +296,10 @@ class Coordinator(DataUpdateCoordinator):
                 await asyncio.sleep(2)
             raise HomeAssistantError("Senderwechsel wurde vom Fernseher nicht bestätigt.")
 
-    async def program_recording(self, station_id, start, duration_minutes, wake_if_off,
-                                expected_event_id=None, expected_end=None):
+    async def program_recording(
+        self, station_id: int, start: str, duration_minutes: int, wake_if_off: bool,
+        expected_event_id: int | None = None, expected_end: str | None = None,
+    ) -> RecordingResult:
         """Program and verify a timer, optionally restoring an owned wake."""
         begin = _timer_start(start)
         if not (type(station_id) is int and 1 <= station_id <= 65535
@@ -287,9 +318,9 @@ class Coordinator(DataUpdateCoordinator):
             self._control_revision += 1
             revision = self._control_revision
             woke = False
-            station_before = None
-            result = None
-            problem = None
+            station_before: int | None = None
+            result: TimerCreateResult | None = None
+            problem: str | None = None
             try:
                 await self.async_refresh()
                 if self._control_revision != revision:
@@ -350,14 +381,15 @@ class Coordinator(DataUpdateCoordinator):
                                 restored = await self._wait_epg_phase("off", 75)
                         except (HomeAssistantError, MetzError, OSError, ValueError):
                             pass
-                power_result = "standby" if restored else "kept_on" if woke else "unchanged"
+                power_result: PowerResult = "standby" if restored else "kept_on" if woke else "unchanged"
             if problem is not None:
                 if power_result == "kept_on":
                     problem += " · TV nicht automatisch ausgeschaltet; Zustand prüfen."
                 raise HomeAssistantError(problem)
-            return {**result, "power_result": power_result}
+            # A successful path always has a verified result; failures raise above.
+            return {**cast(TimerCreateResult, result), "power_result": power_result}
 
-    async def refresh_cached_timers(self):
+    async def refresh_cached_timers(self) -> None:
         cache = self.schedule_cache
         if (not cache or self.phase != "on" or self.shutdown
                 or self.timer_lock.locked() or self.record_lock.locked()
@@ -375,8 +407,9 @@ class Coordinator(DataUpdateCoordinator):
                 # solely to paint the EPG card.
                 pass
 
-    def start_manual_epg_refresh(self, wake_if_off):
-        cache = self.schedule_cache
+    def start_manual_epg_refresh(self, wake_if_off: bool) -> None:
+        # The entry initializes its cache before registering the media player.
+        cache = cast(ScheduleCache, self.schedule_cache)
         if self.record_lock.locked() or cache.manual_busy or cache.refreshing or (self._schedule_task and not self._schedule_task.done()):
             raise HomeAssistantError("EPG refresh is already running")
         cache.manual_busy = True
@@ -387,14 +420,14 @@ class Coordinator(DataUpdateCoordinator):
         self._schedule_task = self._entry.async_create_background_task(
             self.hass, self._manual_epg_refresh(wake_if_off), "Metz manual EPG refresh")
 
-    def keep_epg_tv_on(self):
+    def keep_epg_tv_on(self) -> None:
         if (self.schedule_cache and self.schedule_cache.manual_busy
                 and self.schedule_cache.manual_status != "returning"):
             self._control_revision += 1
             self.schedule_cache.manual_message = "TV will be left on"
             self.schedule_cache.manual_keep_on = True
 
-    async def _wait_epg_phase(self, phase, seconds):
+    async def _wait_epg_phase(self, phase: PowerPhase, seconds: float) -> bool:
         deadline = asyncio.get_running_loop().time() + seconds
         while asyncio.get_running_loop().time() < deadline:
             if self.phase == phase and self.shutdown is None:
@@ -403,7 +436,7 @@ class Coordinator(DataUpdateCoordinator):
             await self.async_refresh()
         return False
 
-    async def _wake_for_epg(self, revision):
+    async def _wake_for_epg(self, revision: int) -> bool:
         async with self.lock:
             if self._control_revision != revision or self.phase != "off" or self.shutdown:
                 return False
@@ -413,7 +446,7 @@ class Coordinator(DataUpdateCoordinator):
             self.async_set_updated_data(Status({}, None, None))
             return True
 
-    async def _standby_for_epg(self, revision, station):
+    async def _standby_for_epg(self, revision: int, station: int | None) -> bool:
         # The SOAP endpoint also reports on during the TV's own EPG-standby.
         # Only a refresh that actually sent WoL from an observed off state
         # can ever reach here. Never navigate an HDMI/CEC shutdown dialog.
@@ -439,12 +472,12 @@ class Coordinator(DataUpdateCoordinator):
                 self._note_shutdown()
                 return True
 
-    async def _manual_epg_refresh(self, wake_if_off):
-        cache = self.schedule_cache
+    async def _manual_epg_refresh(self, wake_if_off: bool) -> None:
+        cache = cast(ScheduleCache, self.schedule_cache)
         woke = False
-        station = None
+        station: int | None = None
         revision = self._control_revision
-        problem = None
+        problem: str | None = None
         try:
             # Always obtain a fresh status even if the dashboard was off/on
             # when clicked. The natural EPG standby can answer this as on.
@@ -516,7 +549,7 @@ class Coordinator(DataUpdateCoordinator):
                 "EPG refresh ended; TV returned to standby" if woke else
                 "EPG refresh ended; TV power state unchanged")
 
-    async def _async_update_data(self):
+    async def _async_update_data(self) -> Status:
         status = await self._poll_status()
         if self.phase == "on" and status.active != 0:
             self._clear_programme()
@@ -527,7 +560,7 @@ class Coordinator(DataUpdateCoordinator):
         self._schedule_epg_refresh()
         return status
 
-    async def _poll_status(self):
+    async def _poll_status(self) -> Status:
         async with self.lock:
             empty = Status({}, None, None)
             if self.shutdown:

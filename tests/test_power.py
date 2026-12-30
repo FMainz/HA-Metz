@@ -5,9 +5,13 @@ import sys
 import types
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
+from typing import Generic, TypeVar
 
 
-class Base:
+_Data = TypeVar("_Data")
+
+
+class Base(Generic[_Data]):
     def __init__(self, hass, *args, **kwargs):
         self.hass = hass
 
