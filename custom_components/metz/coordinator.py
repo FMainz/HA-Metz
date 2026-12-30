@@ -407,9 +407,15 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 # solely to paint the EPG card.
                 pass
 
+    def require_schedule_cache(self) -> ScheduleCache:
+        """Require an initialized EPG cache before starting any EPG cache action."""
+        cache = self.schedule_cache
+        if cache is None:
+            raise HomeAssistantError("EPG-Speicher ist noch nicht verfügbar.")
+        return cache
+
     def start_manual_epg_refresh(self, wake_if_off: bool) -> None:
-        # The entry initializes its cache before registering the media player.
-        cache = cast(ScheduleCache, self.schedule_cache)
+        cache = self.require_schedule_cache()
         if self.record_lock.locked() or cache.manual_busy or cache.refreshing or (self._schedule_task and not self._schedule_task.done()):
             raise HomeAssistantError("EPG refresh is already running")
         cache.manual_busy = True
@@ -473,7 +479,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 return True
 
     async def _manual_epg_refresh(self, wake_if_off: bool) -> None:
-        cache = cast(ScheduleCache, self.schedule_cache)
+        cache = self.require_schedule_cache()
         woke = False
         station: int | None = None
         revision = self._control_revision

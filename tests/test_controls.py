@@ -72,6 +72,24 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.c.data = module.client.Status({0: "Metz-TV", 16: "HDMI 1 (Chromeplayer)", 20: "Cinch AV"}, 0, 0)
         self.source = self.select.MetzInput(self.c)
 
+    async def test_cache_actions_require_initialized_cache(self):
+        module = load_module()
+        coordinator = module.Coordinator(
+            Mock(), Mock(data={"host": "192.0.2.1"}))
+        self.assertIsNone(coordinator.schedule_cache)
+        player = self.player.MetzPlayer(coordinator)
+        for action, args in (
+            (player.async_get_epg_cache, ()),
+            (player.async_configure_epg_cache, ([90], 3)),
+            (player.async_refresh_epg_cache, (True,)),
+            (player.async_keep_epg_tv_on, ()),
+        ):
+            with self.subTest(action=action.__name__):
+                with self.assertRaisesRegex(RuntimeError, "EPG-Speicher"):
+                    await action(*args)
+        coordinator._entry.async_create_background_task.assert_not_called()
+        coordinator.hass.async_add_executor_job.assert_not_called()
+
     async def test_buttons(self):
         buttons = []
         await self.button.async_setup_entry(None, Mock(runtime_data=self.c, data={}), buttons.extend)

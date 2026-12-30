@@ -208,6 +208,18 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         await self.tick(45)
         self.assertEqual(self.c.phase, "off")
 
+    async def test_missing_schedule_cache_blocks_manual_refresh(self):
+        self.c.phase = "off"
+        self.c.schedule_cache = None
+        with self.assertRaisesRegex(RuntimeError, "EPG-Speicher"):
+            self.c.start_manual_epg_refresh(True)
+        self.c._entry.async_create_background_task.assert_not_called()
+        with self.assertRaisesRegex(RuntimeError, "EPG-Speicher"):
+            await self.c._manual_epg_refresh(True)
+        self.m.wake.assert_not_called()
+        self.c.tv.key.assert_not_called()
+        self.c.hass.async_add_executor_job.assert_not_awaited()
+
     def _manual_cache(self, phase):
         self.c.phase = phase
         self.c.data = self.m.Status({}, 0, 0) if phase == "on" else self.m.Status({}, None, None)

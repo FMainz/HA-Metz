@@ -108,27 +108,31 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
 
     async def async_get_epg_cache(self):
         c = self.coordinator
+        cache = c.require_schedule_cache()
         await c.refresh_cached_timers()
-        return c.schedule_cache.snapshot(c.guide.stations)
+        return cache.snapshot(c.guide.stations)
 
     async def async_configure_epg_cache(self, station_ids, days=3):
         c = self.coordinator
+        cache = c.require_schedule_cache()
         try:
-            await c.schedule_cache.configure(station_ids, days, c.guide.stations)
+            await cache.configure(station_ids, days, c.guide.stations)
         except ValueError as exc:
             raise ServiceValidationError(str(exc)) from exc
         c._schedule_epg_refresh()
-        return c.schedule_cache.snapshot(c.guide.stations)
+        return cache.snapshot(c.guide.stations)
 
     async def async_refresh_epg_cache(self, wake_if_off=False):
         c = self.coordinator
+        cache = c.require_schedule_cache()
         c.start_manual_epg_refresh(wake_if_off)
-        return c.schedule_cache.snapshot(c.guide.stations)
+        return cache.snapshot(c.guide.stations)
 
     async def async_keep_epg_tv_on(self):
         c = self.coordinator
+        cache = c.require_schedule_cache()
         c.keep_epg_tv_on()
-        return c.schedule_cache.snapshot(c.guide.stations)
+        return cache.snapshot(c.guide.stations)
 
     async def async_epg_details(self, station_id=None, stations=None,
                                 only_with_data=EPG_DEFAULT_ONLY_WITH_DATA):
