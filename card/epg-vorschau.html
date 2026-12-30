@@ -228,6 +228,11 @@ if(location.hash==='#test'){
       card.shadowRoot.querySelector('.grid')===liveGrid&&card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile&&
       card.shadowRoot.activeElement===lowerTile&&card.selected?.station.station_id===100,
       'Klick auf unteren Titel erhält Scrollposition, Kartenstruktur und Fokus '+JSON.stringify([viewport.scrollTop,top,card.shadowRoot.querySelector('ha-card')===liveCard,card.shadowRoot.querySelector('.grid')===liveGrid,card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile,card.shadowRoot.activeElement===lowerTile,card.selected?.station.station_id]));
+    // Simulate Lovelace resetting the surrounding viewport on the *next*
+    // layout turn, not during the synchronous card render.
+    await new Promise(r=>setTimeout(r,20));viewport.scrollTop=0;
+    await new Promise(r=>setTimeout(r,220));
+    check(viewport.scrollTop===top,'Verspäteter Dashboard-Layoutsprung wird korrigiert');
     const recordButton=find('record');
     recordButton.focus({preventScroll:true});
     await card.load();
@@ -244,6 +249,15 @@ if(location.hash==='#test'){
     find('cancel-confirm').click();
     await delay();
     check(viewport.scrollTop===top,'Dialog-Abbruch erhält Scrollposition');
+    // A real navigation gesture must cancel any pending restoration.
+    viewport.dispatchEvent(new WheelEvent('wheel',{bubbles:true,composed:true}));
+    viewport.scrollTop=top-100;
+    await new Promise(r=>setTimeout(r,220));
+    check(viewport.scrollTop===top-100,'Benutzerscrollen wird nicht zurückgesetzt');
+    viewport.scrollTop=top;
+    card.setConfig({entity:uid,title:'Metz Programmübersicht'});
+    check(card.selected?.station.station_id===100&&card.shadowRoot.querySelector('ha-card')===liveCard,
+      'Identische HA-Kartenkonfiguration leert den EPG nicht');
     find('close').click();
     await delay();
     check(viewport.scrollTop===top&&card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile,'Schließen der Details erhält Position und Senderkachel '+JSON.stringify([viewport.scrollTop,top,card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile]));

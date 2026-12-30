@@ -2,6 +2,8 @@
 
 ## 0.3.0-beta.3 (Teststand)
 
+- Scrollposition auch bei verzögerten Dashboard-Layoutänderungen erhalten; bei Benutzereingaben wird die Sicherung sofort beendet. Identische Kartenkonfigurationen lösen keinen Neuaufbau aus.
+
 - Timerzuordnung anhand der eindeutigen Sender-ID bzw. des Sendernamens. Der Topas kann für dieselbe Aufnahme eine andere Programmplatznummer melden als die Senderliste; doppelte Timer und fehlende Aufnahmemarkierungen werden damit vermieden. Mehrdeutige Zuordnungen werden nicht geraten.
 
 - Timer-Prüfung: EPG-Abfragefenster um je eine Stunde erweitern, weil der Topas bei kurzen, exakt begrenzten Abfragen passende Sendungen auslassen kann. Die genaue Event-ID, Start- und Endzeit bleiben unverändert Voraussetzung für eine Aufnahme.

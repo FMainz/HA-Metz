@@ -83,6 +83,10 @@ class MetzEpgCard extends HTMLElement {
   static getConfigElement() { return document.createElement('metz-epg-card-editor'); }
   getCardSize() { return 3+(metzEpgRows(this.data?.stations).length || 2); }
   setConfig(config) {
+    // Lovelace may reapply an equivalent configuration while laying out the
+    // view. Do not clear the live programme grid (and collapse its height).
+    if(this._configured&&this.cfg.entity===config.entity&&this.cfg.title===config.title)return;
+    this._configured=true;
     this.cfg = {...config};
     this.data = null;
     this.selected = null;
@@ -175,6 +179,7 @@ class MetzEpgCard extends HTMLElement {
     if (this.ha) this.load();
   }
   disconnectedCallback() {
+    this._dashboardScrollRestore?.cancel();
     clearInterval(this.interval);
     this.interval = null;
     this.generation++;
@@ -418,6 +423,39 @@ class MetzEpgCard extends HTMLElement {
     if(page&&!visited.has(page))positions.push([page,page.scrollLeft,page.scrollTop]);
     return positions;
   }
+  restoreDashboardScroll(positions) {
+    // Lovelace/Firefox may adjust the outer scroll container after our DOM
+    // update, e.g. when a ResizeObserver lays out the dashboard. Preserve
+    // the current reading position through those next layout frames, but
+    // release it immediately if the user performs any real navigation.
+    this._dashboardScrollRestore?.cancel();
+    const win=this.ownerDocument.defaultView;
+    if(!win||!positions.some(([,left,top])=>left||top))return;
+    let active=true,first=0,second=0,last=0;
+    const events=['wheel','touchstart','touchmove','pointerdown','keydown'];
+    const restore=()=>{
+      if(!active||!this.isConnected)return;
+      for(const [node,left,top] of positions){
+        if(node.isConnected&&(node.scrollLeft!==left||node.scrollTop!==top))
+          node.scrollTo({left,top,behavior:'instant'});
+      }
+    };
+    const cancel=()=>{
+      if(!active)return;
+      active=false;
+      win.cancelAnimationFrame(first);win.cancelAnimationFrame(second);win.clearTimeout(last);
+      for(const event of events)win.removeEventListener(event,cancel,true);
+      if(this._dashboardScrollRestore?.cancel===cancel)this._dashboardScrollRestore=null;
+    };
+    this._dashboardScrollRestore={restore,cancel};
+    for(const event of events)win.addEventListener(event,cancel,{capture:true,passive:true});
+    restore();
+    first=win.requestAnimationFrame(()=>{
+      restore();
+      second=win.requestAnimationFrame(restore);
+    });
+    last=win.setTimeout(()=>{restore();cancel();},180);
+  }
   render() {
     const now=Date.now(), earliest=metzEpgStart(now);
     // Keep navigation within the short recent viewing window.
@@ -563,6 +601,10 @@ class MetzEpgCard extends HTMLElement {
     // Cache polls often return the same visible content. Do not detach the
     // focused controls or the browser's scroll anchor for an unchanged view.
     const changed=this._renderedHTML!==html;
+    if(changed&&this._dashboardScrollRestore){
+      this._dashboardScrollRestore.restore();
+      this._dashboardScrollRestore.cancel();
+    }
     const dashboardScroll=changed?this.dashboardScrollPositions():[];
     if(changed){
       const template=this.ownerDocument.createElement('template');
@@ -603,9 +645,7 @@ class MetzEpgCard extends HTMLElement {
     const stationScroller=this.shadowRoot.querySelector('.stations'); if(stationScroller)stationScroller.scrollTop=stationScroll;
     // Flush layout before restoring scroll offsets. Explicit instant scrolling
     // also cancels scroll anchoring adjustments from replacing the old rows.
-    if(changed&&!openingInlineDialog)for(const [node,left,top] of dashboardScroll){
-      if(node.scrollLeft!==left||node.scrollTop!==top)node.scrollTo({left,top,behavior:'instant'});
-    }
+    if(changed&&!openingInlineDialog)this.restoreDashboardScroll(dashboardScroll);
     this.shadowRoot.querySelector('ha-card').onclick=e=>{
       const button=e.target.closest('button');
       if(!button||button.disabled||!this.shadowRoot.contains(button))return;
