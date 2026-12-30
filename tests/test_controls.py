@@ -66,6 +66,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             self.button = importlib.import_module("test_metz.button")
             self.select = importlib.import_module("test_metz.select")
         self.c = Mock(phase="on", command=AsyncMock(), async_request_refresh=AsyncMock())
+        self.c._entry.data = {}
         self.c.epg_lock = asyncio.Lock()
         self.c.timer_lock = asyncio.Lock()
         self.c.schedule_cache = None
@@ -323,6 +324,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         player = self.player.MetzPlayer(self.c)
         player.hass = Mock()
         run = player.hass.async_add_executor_job = AsyncMock(return_value={"created": True})
+        self.c._await_tv_write = AsyncMock(side_effect=run)
         self.c.guide.stations = {90: ("Erste", 1, "TV", "TV"), 289: ("Radio", 1, "Radio", "Radio")}
         self.c.tuner_active = False
         start = "2027-01-01T20:15:00+01:00"
@@ -340,6 +342,36 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
                 await action()
         self.assertEqual(run.await_count, 2)
         self.c.command.assert_not_awaited()
+
+    async def test_cancelled_direct_timer_write_holds_lock(self):
+        module = load_module()
+        coordinator = module.Coordinator(
+            Mock(), Mock(data={"host": "192.0.2.1"}))
+        coordinator.phase = "on"
+        coordinator.schedule_cache = Mock(next_timer_poll=1000)
+        player = self.player.MetzPlayer(coordinator)
+        player.hass = coordinator.hass
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def execute(action, host, timer_id):
+            self.assertIs(action, self.player.delete_recording_timer)
+            entered.set()
+            await release.wait()
+            return {"deleted": True, "timer_id": timer_id}
+
+        coordinator.hass.async_add_executor_job = AsyncMock(side_effect=execute)
+        task = asyncio.create_task(player.async_delete_timer(42))
+        await asyncio.wait_for(entered.wait(), 1)
+        task.cancel()
+        await asyncio.sleep(0)
+        self.assertTrue(coordinator.timer_lock.locked())
+        self.assertFalse(task.done())
+        release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertFalse(coordinator.timer_lock.locked())
+        self.assertEqual(coordinator.schedule_cache.next_timer_poll, 0)
+        coordinator.schedule_cache.forget_timer.assert_not_called()
 
     async def test_timer_waiting_action_rechecks_power(self):
         player = self.player.MetzPlayer(self.c)

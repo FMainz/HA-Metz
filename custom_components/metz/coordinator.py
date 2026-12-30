@@ -61,7 +61,8 @@ class Coordinator(DataUpdateCoordinator[Status]):
         self.programme: Programme | None = None
         self._guide_task: asyncio.Task[None] | None = None
         self.schedule_cache: ScheduleCache | None = None
-        self._schedule_task: asyncio.Task[None] | None = None
+        self._auto_epg_task: asyncio.Task[None] | None = None
+        self._manual_epg_task: asyncio.Task[None] | None = None
         self._control_revision = 0
         self._generation = 0
         self.lock = asyncio.Lock()
@@ -89,10 +90,44 @@ class Coordinator(DataUpdateCoordinator[Status]):
         # Poll every 15 seconds in normal operation and every second during transitions.
         self.update_interval = timedelta(seconds=1 if phase.startswith("turning") else 15)
 
-    async def _wake(self) -> None:
-        await self.hass.async_add_executor_job(wake, self.mac)
+    async def _await_tv_write(
+        self, method: Callable[..., _CommandResult], *args: object
+    ) -> _CommandResult:
+        """Finish an already submitted write before releasing its caller's lock.
+
+        Canceling the awaiting coroutine cannot undo a blocking executor job.
+        Do not issue another write or release the serialization lock while the
+        first write may still be in progress. Never repeat the TV command.
+        """
+        job = asyncio.ensure_future(self.hass.async_add_executor_job(method, *args))
+        try:
+            return await asyncio.shield(job)
+        except asyncio.CancelledError:
+            while not job.done():
+                try:
+                    await asyncio.shield(job)
+                except asyncio.CancelledError:
+                    # Even repeated cancellation cannot undo the network write.
+                    continue
+                except Exception:
+                    break
+            if not job.cancelled() and (error := job.exception()) is not None:
+                _LOGGER.debug("Canceled TV action finished with an error: %s", error)
+            raise
+
+    def _note_wake(self) -> None:
         self.started = monotonic()
         self.transition("turning_on")
+
+    async def _wake(self) -> None:
+        try:
+            await self._await_tv_write(wake, self.mac)
+        except asyncio.CancelledError:
+            # The packet may already have reached the TV. Keep polling its
+            # physical transition until status or the existing timeout confirms.
+            self._note_wake()
+            raise
+        self._note_wake()
 
     async def turn_on(self) -> None:
         self._control_revision += 1
@@ -127,7 +162,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 for index, digit in enumerate(digits):
                     if index:
                         await asyncio.sleep(0.3)
-                    await self.hass.async_add_executor_job(self.tv.key, digit)
+                    await self._await_tv_write(self.tv.key, digit)
             except MetzError as exc:
                 raise HomeAssistantError(str(exc)) from exc
 
@@ -145,7 +180,13 @@ class Coordinator(DataUpdateCoordinator[Status]):
             if self.muted is None and target is False:
                 return
             try:
-                await self.hass.async_add_executor_job(self.tv.key, "mute")
+                await self._await_tv_write(self.tv.key, "mute")
+            except asyncio.CancelledError:
+                # The TV does not report mute; after a possibly delivered key,
+                # the previous inferred state is no longer reliable.
+                self.muted = None
+                self.async_update_listeners()
+                raise
             except MetzError as exc:
                 raise HomeAssistantError(str(exc)) from exc
             self.muted = not self.muted
@@ -159,7 +200,11 @@ class Coordinator(DataUpdateCoordinator[Status]):
             return await self.mute()
         async with self.lock:
             try:
-                result = await self.hass.async_add_executor_job(method, value)
+                result = await self._await_tv_write(method, value)
+            except asyncio.CancelledError:
+                if method == self.tv.key and value in ("off", "power"):
+                    self._note_shutdown()
+                raise
             except (MetzError, OSError) as exc:
                 raise HomeAssistantError(str(exc)) from exc
             if method == self.tv.key and value in ("off", "power"):
@@ -196,14 +241,18 @@ class Coordinator(DataUpdateCoordinator[Status]):
             self.programme = result
             self.async_update_listeners()
 
+    def _epg_task_active(self) -> bool:
+        return any(task is not None and not task.done()
+                   for task in (self._auto_epg_task, self._manual_epg_task))
+
     def _schedule_epg_refresh(self) -> None:
         cache = self.schedule_cache
         if (cache and cache.watched and self.phase == "on" and not self.shutdown
                 and not self.record_lock.locked()
                 and not cache.manual_busy and not cache.refreshing
                 and asyncio.get_running_loop().time() >= cache.next_refresh
-                and (self._schedule_task is None or self._schedule_task.done())):
-            self._schedule_task = self._entry.async_create_background_task(
+                and not self._epg_task_active()):
+            self._auto_epg_task = self._entry.async_create_background_task(
                 self.hass, cache.refresh(self), "Metz cached EPG")
 
     def _check_watch_intent(self, revision: int) -> None:
@@ -228,6 +277,8 @@ class Coordinator(DataUpdateCoordinator[Status]):
             raise HomeAssistantError("Ungültige Sender-ID.")
         if self.watch_lock.locked():
             raise HomeAssistantError("Senderwahl läuft bereits.")
+        if self.record_lock.locked():
+            raise HomeAssistantError("Eine andere TV-Aktion läuft bereits.")
         async with self.watch_lock:
             self._control_revision += 1
             revision = self._control_revision
@@ -252,7 +303,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
             self._check_watch_intent(revision)
             if not self.guide.stations:
                 if self._guide_task and not self._guide_task.done():
-                    await self._guide_task
+                    await asyncio.shield(self._guide_task)
                 if not self.guide.stations:
                     self.guide.reload_at = 0
                     await self.hass.async_add_executor_job(self.guide.refresh_stations)
@@ -265,7 +316,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                     self._check_watch_intent(revision)
                     if self.phase != "on" or self.shutdown:
                         raise HomeAssistantError("TV nicht mehr erreichbar.")
-                    await self.hass.async_add_executor_job(self.tv.select, 0)
+                    await self._await_tv_write(self.tv.select, 0)
                 await self.async_refresh()
                 await self._wait_watch_status(lambda: self.tuner_active and not self.shutdown,
                                               revision, 20)
@@ -273,7 +324,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 self._check_watch_intent(revision)
                 if not self.tuner_active or self.shutdown:
                     raise HomeAssistantError("TV-Eingang nicht bestätigt.")
-                await self.hass.async_add_executor_job(tune_station, self.tv.host, station_id)
+                await self._await_tv_write(tune_station, self.tv.host, station_id)
             deadline = asyncio.get_running_loop().time() + 15
             while asyncio.get_running_loop().time() < deadline:
                 self._check_watch_intent(revision)
@@ -321,6 +372,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
             station_before: int | None = None
             result: TimerCreateResult | None = None
             problem: str | None = None
+            cancelled = False
             try:
                 await self.async_refresh()
                 if self._control_revision != revision:
@@ -344,7 +396,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                     raise HomeAssistantError("TV-Bedienung hat sich geändert.")
                 if not self.guide.stations:
                     if self._guide_task and not self._guide_task.done():
-                        await self._guide_task
+                        await asyncio.shield(self._guide_task)
                     if not self.guide.stations:
                         self.guide.reload_at = 0
                         await self.hass.async_add_executor_job(self.guide.refresh_stations)
@@ -364,15 +416,23 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 async with self.timer_lock:
                     if (self._control_revision != revision or self.phase != "on" or self.shutdown):
                         raise HomeAssistantError("TV-Bedienung hat sich geändert.")
-                    result = await self.hass.async_add_executor_job(
+                    result = await self._await_tv_write(
                         create_recording_timer, self.tv.host, station_id, station[1], start, duration_minutes)
                     if self.schedule_cache and "timers" in result:
                         await self.schedule_cache.replace_timers(result["timers"])
+            except asyncio.CancelledError:
+                cancelled = True
+                # A timer write may have completed even though its caller was
+                # canceled. Re-read the authoritative list on the next poll.
+                if self.schedule_cache is not None:
+                    self.schedule_cache.next_timer_poll = 0
+                raise
             except (HomeAssistantError, MetzError, OSError, ValueError) as exc:
                 problem = str(exc)
             finally:
                 restored = False
-                if woke:
+                # Do not send a new power command during cancellation/unload.
+                if woke and not cancelled:
                     if self.phase == "off":
                         restored = True
                     elif self.phase == "on":
@@ -416,15 +476,41 @@ class Coordinator(DataUpdateCoordinator[Status]):
 
     def start_manual_epg_refresh(self, wake_if_off: bool) -> None:
         cache = self.require_schedule_cache()
-        if self.record_lock.locked() or cache.manual_busy or cache.refreshing or (self._schedule_task and not self._schedule_task.done()):
+        if (self.record_lock.locked() or self.watch_lock.locked()
+                or cache.manual_busy or cache.refreshing or self._epg_task_active()):
             raise HomeAssistantError("EPG refresh is already running")
         cache.manual_busy = True
         cache.manual_status = "checking"
         cache.manual_initial_power = None
         cache.manual_keep_on = False
         cache.manual_message = "Checking the TV state"
-        self._schedule_task = self._entry.async_create_background_task(
-            self.hass, self._manual_epg_refresh(wake_if_off), "Metz manual EPG refresh")
+        coro = self._manual_epg_refresh(wake_if_off)
+        try:
+            task = self._entry.async_create_background_task(
+                self.hass, coro, "Metz manual EPG refresh")
+        except Exception:
+            coro.close()
+            self._manual_epg_failed(cache, "EPG-Aktualisierung konnte nicht gestartet werden.")
+            raise
+        self._manual_epg_task = task
+        task.add_done_callback(partial(self._manual_epg_done, cache))
+
+    @staticmethod
+    def _manual_epg_failed(cache: ScheduleCache, message: str) -> None:
+        cache.manual_busy = False
+        cache.manual_status = "error"
+        cache.manual_message = message
+
+    def _manual_epg_done(self, cache: ScheduleCache, task: asyncio.Task[None]) -> None:
+        # Handles cancellation before the coroutine has even entered its try.
+        # A late callback must never modify the state of a newer refresh.
+        if self._manual_epg_task is not task:
+            return
+        self._manual_epg_task = None
+        if task.cancelled():
+            self._manual_epg_failed(cache, "EPG-Aktualisierung abgebrochen; TV-Zustand prüfen.")
+        elif task.exception() is not None or cache.manual_busy:
+            self._manual_epg_failed(cache, "EPG-Aktualisierung nicht abgeschlossen.")
 
     def keep_epg_tv_on(self) -> None:
         if (self.schedule_cache and self.schedule_cache.manual_busy
@@ -474,7 +560,13 @@ class Coordinator(DataUpdateCoordinator[Status]):
                     return False
                 if self._control_revision != revision or self.phase != "on" or self.shutdown:
                     return False
-                await self.hass.async_add_executor_job(self.tv.key, "off")
+                try:
+                    await self._await_tv_write(self.tv.key, "off")
+                except asyncio.CancelledError:
+                    # The standby command may already have been delivered.
+                    # Let polling determine the actual power state.
+                    self._note_shutdown()
+                    raise
                 self._note_shutdown()
                 return True
 
@@ -484,6 +576,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
         station: int | None = None
         revision = self._control_revision
         problem: str | None = None
+        cancelled = False
         try:
             # Always obtain a fresh status even if the dashboard was off/on
             # when clicked. The natural EPG standby can answer this as on.
@@ -513,7 +606,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
             if not cache.watched:
                 if not self.guide.stations:
                     if self._guide_task and not self._guide_task.done():
-                        await self._guide_task
+                        await asyncio.shield(self._guide_task)
                     if not self.guide.stations and self.phase == "on":
                         self.guide.reload_at = 0
                         await self.hass.async_add_executor_job(self.guide.refresh_stations)
@@ -529,31 +622,54 @@ class Coordinator(DataUpdateCoordinator[Status]):
                     await cache.configure([row["station_id"] for row in stations[:6]],
                                           cache.days, self.guide.stations)
             await cache.refresh(self)
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         except (HomeAssistantError, MetzError, OSError, ValueError) as exc:
             problem = str(exc)
+        except Exception as exc:
+            # Unexpected errors are not successful refreshes. Do not send a
+            # cleanup power command when the state may be inconsistent.
+            problem = str(exc) or "EPG-Aktualisierung nicht abgeschlossen."
+            cancelled = True
+            raise
         finally:
-            # Even a failed EPG fetch should restore a temporarily awakened
-            # television, but only when ownership and current input are safe.
             restored = False
-            if woke:
-                if self.phase == "off":
-                    restored = True
-                elif self.phase == "on":
-                    cache.manual_status = "standby"
-                    try:
-                        if await self._standby_for_epg(revision, station):
-                            cache.manual_status = "returning"
-                            restored = await self._wait_epg_phase("off", 75)
-                    except (HomeAssistantError, MetzError, OSError, ValueError) as exc:
-                        problem = problem or str(exc)
-                if not restored and not cache.manual_keep_on:
-                    problem = (problem + ". " if problem else "") + "TV not automatically returned to standby; check its state"
-            cache.manual_busy = False
-            cache.manual_status = "error" if problem else "kept_on" if woke and cache.manual_keep_on and not restored else "complete"
-            cache.manual_message = problem or (
-                "TV intentionally left on" if cache.manual_status == "kept_on" else
-                "EPG refresh ended; TV returned to standby" if woke else
-                "EPG refresh ended; TV power state unchanged")
+            try:
+                # Restore an owned wake after ordinary failures, but not when
+                # canceled or unloading: no new TV commands on cancellation.
+                if woke and not cancelled:
+                    if self.phase == "off":
+                        restored = True
+                    elif self.phase == "on":
+                        cache.manual_status = "standby"
+                        try:
+                            if await self._standby_for_epg(revision, station):
+                                cache.manual_status = "returning"
+                                restored = await self._wait_epg_phase("off", 75)
+                        except (HomeAssistantError, MetzError, OSError, ValueError) as exc:
+                            problem = problem or str(exc)
+                    if not restored and not cache.manual_keep_on:
+                        problem = (problem + ". " if problem else "") + "TV not automatically returned to standby; check its state"
+            except asyncio.CancelledError:
+                cancelled = True
+                raise
+            except Exception as exc:
+                problem = str(exc) or "EPG-Aktualisierung nicht abgeschlossen."
+                raise
+            finally:
+                # Even cancellation during standby restoration must release the
+                # UI busy flag. The done callback also covers pre-start cancel.
+                cache.manual_busy = False
+                if cancelled:
+                    self._manual_epg_failed(
+                        cache, problem or "EPG-Aktualisierung abgebrochen; TV-Zustand prüfen.")
+                else:
+                    cache.manual_status = "error" if problem else "kept_on" if woke and cache.manual_keep_on and not restored else "complete"
+                    cache.manual_message = problem or (
+                        "TV intentionally left on" if cache.manual_status == "kept_on" else
+                        "EPG refresh ended; TV returned to standby" if woke else
+                        "EPG refresh ended; TV power state unchanged")
 
     async def _async_update_data(self) -> Status:
         status = await self._poll_status()

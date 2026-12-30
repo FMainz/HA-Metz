@@ -1,4 +1,6 @@
 """Metz source selection and relative volume control."""
+import asyncio
+
 from homeassistant.components.media_player import (
     MediaPlayerState, MediaPlayerDeviceClass, MediaPlayerEntity, MediaPlayerEntityFeature as Feature,
 )
@@ -67,13 +69,22 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
             if c.phase != "on":
                 raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
             try:
-                result = await self.hass.async_add_executor_job(action, c.tv.host, *args)
+                if action is read_timers:
+                    result = await self.hass.async_add_executor_job(action, c.tv.host, *args)
+                else:
+                    # Timer writes are irreversible once sent. Keep the timer
+                    # lock until the already-submitted executor job finishes.
+                    result = await c._await_tv_write(action, c.tv.host, *args)
                 if c.schedule_cache is not None:
                     if "timers" in result:
                         await c.schedule_cache.replace_timers(result["timers"])
                     elif action is delete_recording_timer and result.get("deleted"):
                         await c.schedule_cache.forget_timer(result["timer_id"])
                 return result
+            except asyncio.CancelledError:
+                if action is not read_timers and c.schedule_cache is not None:
+                    c.schedule_cache.next_timer_poll = 0
+                raise
             except ValueError as exc:
                 raise ServiceValidationError(str(exc)) from exc
             except (MetzError, OSError) as exc:

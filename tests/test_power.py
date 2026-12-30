@@ -1,4 +1,5 @@
 """Simulate coordinator timing without network or a Home Assistant installation."""
+import asyncio
 import importlib.util
 from pathlib import Path
 import sys
@@ -459,6 +460,172 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError,"Sender nicht"):
             await self.c.watch_station(1234,True)
         self.m.tune_station.assert_not_called()
+
+    async def test_cancelled_watch_during_wake_preserves_real_pending_boot(self):
+        self._watch_setup("off", None)
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def execute(fn, *args):
+            if fn == self.m.wake:
+                entered.set()
+                await release.wait()
+            return fn(*args)
+
+        self.c.hass.async_add_executor_job = AsyncMock(side_effect=execute)
+        action = asyncio.create_task(self.c.watch_station(90, True))
+        await asyncio.wait_for(entered.wait(), 1)
+        action.cancel()
+        await asyncio.sleep(0)
+        self.assertTrue(self.c.watch_lock.locked())
+        self.assertTrue(self.c.lock.locked())
+        self.assertFalse(action.done())
+        release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await action
+        self.assertFalse(self.c.watch_lock.locked())
+        self.assertFalse(self.c.lock.locked())
+        self.assertEqual(self.c.phase, "turning_on")
+        self.assertIsNotNone(self.c.started)
+        self.m.wake.assert_called_once()
+        self.m.tune_station.assert_not_called()
+        self.c.tv.key.assert_not_called()
+        await self.tick(20)
+        self.assertIsNone(self.c.started)
+        self.assertEqual(self.c.phase, "on")
+
+    async def test_cancelled_watch_does_not_cancel_shared_guide(self):
+        self._watch_setup("on", 0)
+        self.c.guide.stations = {}
+        gate = asyncio.Event()
+        guide = asyncio.create_task(gate.wait())
+        self.c._guide_task = guide
+        action = asyncio.create_task(self.c.watch_station(90, True))
+        await asyncio.sleep(0)
+        self.assertTrue(self.c.watch_lock.locked())
+        action.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await action
+        self.assertFalse(self.c.watch_lock.locked())
+        self.assertFalse(guide.done())
+        gate.set()
+        await guide
+
+    async def test_cancelled_record_write_waits_for_worker_without_power_cleanup(self):
+        start, end = self._record_setup("off")
+        entered, release = asyncio.Event(), asyncio.Event()
+        self.c.schedule_cache.next_timer_poll = 9999
+
+        async def execute(fn, *args):
+            if fn == self.m.create_recording_timer:
+                entered.set()
+                await release.wait()
+            return fn(*args)
+
+        self.c.hass.async_add_executor_job = AsyncMock(side_effect=execute)
+        action = asyncio.create_task(self.c.program_recording(90, start, 5, True, 7, end))
+        await asyncio.wait_for(entered.wait(), 1)
+        action.cancel()
+        await asyncio.sleep(0)
+        action.cancel()
+        await asyncio.sleep(0)
+        self.assertTrue(self.c.record_lock.locked())
+        self.assertTrue(self.c.timer_lock.locked())
+        self.assertFalse(action.done())
+        with self.assertRaisesRegex(RuntimeError, "andere TV-Aktion"):
+            await self.c.watch_station(90, True)
+        release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await action
+        self.m.create_recording_timer.assert_called_once()
+        for lock in (self.c.record_lock, self.c.timer_lock, self.c.epg_lock, self.c.lock):
+            self.assertFalse(lock.locked())
+        self.assertEqual(self.c.schedule_cache.next_timer_poll, 0)
+        self.c.tv.key.assert_not_called()
+        self.assertEqual(self.c.phase, "on")
+
+    async def test_cancelled_manual_refresh_before_start_releases_busy(self):
+        cache = self._manual_cache("on")
+        cache.watched, cache.manual_busy, cache.refreshing, cache.next_refresh = [90], False, False, 0
+        self.c._entry.async_create_background_task.side_effect = (
+            lambda hass, coro, name: asyncio.create_task(coro))
+        self.c._schedule_epg_refresh()
+        automatic = self.c._auto_epg_task
+        self.assertIsNotNone(automatic)
+        with self.assertRaisesRegex(RuntimeError, "already running"):
+            self.c.start_manual_epg_refresh(False)
+        automatic.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await automatic
+        self.c.start_manual_epg_refresh(False)
+        manual = self.c._manual_epg_task
+        self.assertIsNot(manual, automatic)
+        self.c._schedule_epg_refresh()
+        self.assertIs(self.c._auto_epg_task, automatic)
+        manual.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await manual
+        await asyncio.sleep(0)
+        self.assertFalse(cache.manual_busy)
+        self.assertEqual(cache.manual_status, "error")
+        self.assertIsNone(self.c._manual_epg_task)
+        # Another manual refresh can start normally, rather than staying busy.
+        self.c.start_manual_epg_refresh(False)
+        await self.c._manual_epg_task
+        await asyncio.sleep(0)
+        self.assertFalse(cache.manual_busy)
+        self.assertEqual(cache.manual_status, "complete")
+        self.m.wake.assert_not_called()
+
+    async def test_cancelled_manual_after_wake_does_not_send_new_power_command(self):
+        cache = self._manual_cache("off")
+        cache.watched = [90]
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        entered = asyncio.Event()
+
+        async def refresh(coordinator):
+            entered.set()
+            await asyncio.Event().wait()
+
+        cache.refresh = AsyncMock(side_effect=refresh)
+        action = asyncio.create_task(self.c._manual_epg_refresh(True))
+        await asyncio.wait_for(entered.wait(), 1)
+        action.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await action
+        self.assertFalse(cache.manual_busy)
+        self.assertEqual(cache.manual_status, "error")
+        self.assertEqual(self.c.phase, "on")
+        self.c.tv.key.assert_not_called()
+
+    async def test_cancelled_manual_during_standby_cleanup_releases_busy(self):
+        cache = self._manual_cache("off")
+        cache.watched = [90]
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        entered = asyncio.Event()
+
+        async def standby(*args):
+            entered.set()
+            await asyncio.Event().wait()
+
+        self.c._standby_for_epg = AsyncMock(side_effect=standby)
+        action = asyncio.create_task(self.c._manual_epg_refresh(True))
+        await asyncio.wait_for(entered.wait(), 1)
+        action.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await action
+        self.assertFalse(cache.manual_busy)
+        self.assertEqual(cache.manual_status, "error")
+        self.assertIsNotNone(cache.manual_message)
+
+    async def test_manual_task_submission_failure_releases_busy(self):
+        cache = self._manual_cache("on")
+        cache.manual_busy, cache.refreshing = False, False
+        self.c._entry.async_create_background_task.side_effect = RuntimeError("unloading")
+        with self.assertRaisesRegex(RuntimeError, "unloading"):
+            self.c.start_manual_epg_refresh(False)
+        self.assertFalse(cache.manual_busy)
+        self.assertEqual(cache.manual_status, "error")
+        self.assertIsNone(self.c._manual_epg_task)
 
     async def test_channel_digits(self):
         self.c.data = await self.tick(0)
