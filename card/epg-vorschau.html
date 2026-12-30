@@ -35,7 +35,7 @@ card.setConfig({entity:uid,title:'Metz Programmübersicht'});
 update();
 document.querySelector('#toggle').onclick=()=>{phase=phase==='on'?'off':'on';update();};
 if(location.hash==='#test'){
-  window.confirm=()=>true;
+  window.confirm=()=>{throw Error('Native confirm darf nicht aufgerufen werden');};
   (async()=>{
     const check=(v,name)=>{if(!v)throw Error(name)};
     const delay=()=>new Promise(r=>setTimeout(r,30));
@@ -61,6 +61,8 @@ if(location.hash==='#test'){
     card.shadowRoot.querySelector('[data-event="0:1"]').click();
     check(!find('record').disabled,'Aufnehmen aktiv');
     find('record').click();
+    check(card.shadowRoot.querySelector('dialog')?.open,'Aufnahme-Bestätigung geöffnet');
+    find('accept-confirm').click();
     await delay();
     check(calls.some(c=>c.service==='create_timer'&&c.service_data.station_id===90&&c.service_data.duration_minutes===60),'Timer-Aktion');
     phase='off';update();
@@ -71,14 +73,20 @@ if(location.hash==='#test'){
     card.shadowRoot.querySelector('[data-event="1:1"]').click();
     check(!find('record').disabled,'Andere zukünftige Aufnahme im Standby erlaubt');
     find('record').click();
+    check(card.shadowRoot.querySelector('dialog')?.open,'Aufnahme-Bestätigung geöffnet');
+    find('accept-confirm').click();
     await delay();
     check(calls.some(c=>c.service==='create_timer'&&c.service_data.wake_if_off===true&&c.service_data.expected_event_id===11),'Aufnahme bei Standby mit EPG-Prüfung');
     check(card.shadowRoot.querySelector('.standby-hint')?.textContent==='(Danach automatisch zurück in Standby)','Standby-Hinweis sichtbar');
-    let confirmations=0;
-    window.confirm=()=>{confirmations++;return true;};
+    const refreshBefore=calls.length;
     find('refresh').click();
+    check(card.shadowRoot.querySelector('dialog')?.open&&calls.length===refreshBefore,'Wecken wartet auf Bestätigung');
+    find('cancel-confirm').click();
+    check(!card.shadowRoot.querySelector('dialog')&&calls.length===refreshBefore,'Abbruch ohne Wecken');
+    find('refresh').click();
+    find('accept-confirm').click();
     await delay();
-    check(confirmations===1&&calls.some(c=>c.service==='refresh_epg_cache'&&c.service_data.wake_if_off===true),'Explizites Wecken');
+    check(calls.some(c=>c.service==='refresh_epg_cache'&&c.service_data.wake_if_off===true),'Explizites Wecken');
     phase='on';update();
     check(find('record').disabled,'Zweiter Timer bestätigt');
     timers=timers.filter(t=>t.channel_number!==2);
@@ -87,7 +95,7 @@ if(location.hash==='#test'){
     check(!card.shadowRoot.querySelector('.standby-hint'),'Kein Hinweis wenn TV erreichbar');
     find('refresh').click();
     await delay();
-    check(confirmations===1&&calls.some(c=>c.service==='refresh_epg_cache'&&c.service_data.wake_if_off===false),'Laufenden TV nicht wecken');
+    check(!card.shadowRoot.querySelector('dialog')&&calls.some(c=>c.service==='refresh_epg_cache'&&c.service_data.wake_if_off===false),'Laufenden TV nicht wecken');
     phase='off';update();
     check(card.shadowRoot.querySelectorAll('.event').length===18,'Offline-Programme bleiben sichtbar');
     find('settings').click();
@@ -122,10 +130,13 @@ if(location.hash==='#test'){
     await card.load();
     check(!find('refresh').disabled&&card.shadowRoot.querySelectorAll('.event').length===0,'Erstaktualisierung ohne Sender');
     find('refresh').click();
+    find('accept-confirm').click();
     await delay();
     check(card.shadowRoot.querySelectorAll('.event').length===18,'Erste sechs Sender geladen');
     check(card.shadowRoot.querySelectorAll('.watch').length===6,'Play nur bei laufender Sendung');
     card.shadowRoot.querySelector('[data-watch="0:0"]').click();
+    check(card.shadowRoot.querySelector('dialog')?.open,'Play bei Standby fragt nach');
+    find('accept-confirm').click();
     await delay();
     check(calls.some(c=>c.service==='watch_station'&&c.service_data.station_id===90&&c.service_data.wake_if_off===true),'Play weckt bei Standby');
     check(card.shadowRoot.querySelector('[data-event="0:0"]').classList.contains('playing'),'Laufendes Programm markiert');
@@ -248,7 +259,47 @@ if(location.hash==='#test'){
     await card.keepTVOn();
     finishRead({response:{[uid]:keepState}});await read;
     check(keepCalls===1&&card.data.manual_status==='kept_on','Verspäteter Cache-Abruf überlagert TV-anlassen nicht');
-    document.querySelector('#result').textContent='OK: Zeitachse, Details, Aufnahme, Offline-Anzeige, Senderwahl, schmale Kacheln, Jetzt-Linie, Rückblick, 14 Sender, Fortschritt, Null- und Stale-Guards';
+    // Modal consent is bound to the exact live entity, state, selection and event.
+    update();await delay();
+    phase='off';update();
+    card.data={...card.data,manual_busy:false,manual_status:null,refreshing:false};card.render();
+    const modalCalls=calls.length;
+    find('refresh').click();
+    check(card.shadowRoot.querySelector('dialog')?.open,'Standby-Dialog offen');
+    card.shadowRoot.querySelector('dialog').dispatchEvent(new Event('cancel',{cancelable:true}));
+    check(!card.shadowRoot.querySelector('dialog')&&calls.length===modalCalls,'Escape ohne Aktion');
+    const nativeShow=HTMLDialogElement.prototype.showModal;
+    try{
+      HTMLDialogElement.prototype.showModal=function(){throw Error('WebView: showModal unsupported');};
+      find('refresh').click();
+      check(card.shadowRoot.querySelector('dialog.inline-confirm[open]'),'Inline-Bestätigung als WebView-Fallback');
+      find('cancel-confirm').click();
+      check(calls.length===modalCalls,'Fallback-Abbruch ohne Aktion');
+    } finally {HTMLDialogElement.prototype.showModal=nativeShow;}
+    find('refresh').click();
+    card.render();
+    check(card.shadowRoot.querySelector('dialog')?.open&&calls.length===modalCalls,'Neurender erhält Dialog ohne Zustimmung');
+    phase='on';update();
+    check(!card.shadowRoot.querySelector('dialog')&&calls.length===modalCalls,'Zustandswechsel verwirft Zustimmung');
+    phase='off';update();
+    card.selected={station:card.data.stations[1],event:card.data.stations[1].events[1]};
+    card.render();
+    find('record').click();
+    check(card.shadowRoot.querySelector('dialog')?.open,'Aufnahme-Dialog offen');
+    card.selected=null;card.render();
+    check(!card.shadowRoot.querySelector('dialog')&&calls.length===modalCalls,'Auswahlwechsel verwirft Zustimmung');
+    find('refresh').click();
+    const removed=card.ha; card.hass={...removed,states:{}};
+    check(!card.shadowRoot.querySelector('dialog')&&calls.length===modalCalls,'Entfernte Entität verwirft Zustimmung');
+    update();await delay();
+    card.message='Aufnahmetimer bestätigt';
+    const oldHa=card.ha;
+    card.hass={...oldHa,callWS:async()=>{throw Error('Keine Antwort von Home Assistant');}};
+    await card.load();
+    check(card.message==='Aufnahmetimer bestätigt'&&card.cacheError.includes('Keine Antwort'),'Cachefehler überschreibt Aktionsmeldung nicht');
+    update();await card.load();
+    check(!card.cacheError&&card.message==='Aufnahmetimer bestätigt','Cachefehler nach erfolgreichem Lesen gelöscht');
+    document.querySelector('#result').textContent='OK: Zeitachse, Details, Aufnahme, Offline-Anzeige, Senderwahl, schmale Kacheln, Jetzt-Linie, Rückblick, 14 Sender, Fortschritt, Null- und Stale-Guards, Dialoge und Status/Fehler';
   })().catch(e=>{document.querySelector('#result').textContent='FEHLER: '+e.message;console.error(e);});
 }
 </script></body></html>

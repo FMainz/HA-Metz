@@ -68,6 +68,9 @@ class MetzEpgCard extends HTMLElement {
     this.settings = false;
     this.busy = false;
     this.message = '';
+    this.actionError = '';
+    this.cacheError = '';
+    this.confirmation = null;
     this.generation = 0;
     this.dataRevision=0;
     this.keepingTVOn=false;
@@ -84,6 +87,8 @@ class MetzEpgCard extends HTMLElement {
     this.draft = [];
     this.settings = false;
     this.generation++;
+    this.confirmation=null;
+    this.message=this.actionError=this.cacheError='';
     this.busy = false;
     this._initialLoad=false;
     this.keepingTVOn=false;
@@ -145,7 +150,7 @@ class MetzEpgCard extends HTMLElement {
     this.ha = value;
     if (oldEntity !== this.entity || hadPlayer!==!!this.player) {
       this.data = null; this.selected = null; this.draft = []; this.settings = false;
-      this.generation++; this.busy=false; this._initialLoad=false; this.keepingTVOn=false;
+      this.generation++; this.confirmation=null; this.message=this.actionError=this.cacheError=''; this.busy=false; this._initialLoad=false; this.keepingTVOn=false;
     }
     if (this.isConnected && this.canCall && !this.data && !this.busy && !this._initialLoad) {
       this._initialLoad = true;
@@ -163,6 +168,8 @@ class MetzEpgCard extends HTMLElement {
     clearInterval(this.interval);
     this.interval = null;
     this.generation++;
+    this.confirmation=null;
+    this.message=this.actionError=this.cacheError='';
     this.busy = false;
     this.keepingTVOn=false;
   }
@@ -178,10 +185,12 @@ class MetzEpgCard extends HTMLElement {
     if (!this.canCall || this.busy || this.keepingTVOn) return;
     const generation = this.generation, entity = this.entity, revision=this.dataRevision;
     this.busy = true;
+    if(this.confirmation)this.render();
     try {
       const data = await this.call('get_epg_cache', {}, entity);
       if (generation !== this.generation || entity !== this.entity || revision!==this.dataRevision) return;
       this.data = data;
+      this.cacheError='';
       this.reconcileSelection();
       if (!this.settings) {
         this.draft = metzEpgArray(data.station_ids).length ? metzEpgArray(data.station_ids).filter(metzEpgStationId) :
@@ -189,7 +198,7 @@ class MetzEpgCard extends HTMLElement {
         this.days = data.days || 3;
       }
     } catch (e) {
-      if (generation === this.generation && revision===this.dataRevision) this.message = metzEpgProblem(e);
+      if (generation === this.generation && revision===this.dataRevision) this.cacheError = metzEpgProblem(e);
     } finally {
       if (generation === this.generation) { this.busy = false; this.render(); }
     }
@@ -200,7 +209,7 @@ class MetzEpgCard extends HTMLElement {
     if(!ids.length||ids.some(id=>!metzEpgStationId(id))
         ||!Number.isInteger(days)||days<1||days>7)return;
     const generation = this.generation, entity=this.entity;
-    this.busy=true; this.message=''; this.render();
+    this.busy=true; this.message=this.actionError=''; this.render();
     try {
       const response = await this.call('configure_epg_cache',
         {station_ids:ids, days}, entity);
@@ -208,21 +217,68 @@ class MetzEpgCard extends HTMLElement {
       this.data=response;
       this.settings=false;
       this.message=this.phase==='on' ? 'Aktualisierung angefordert.' : 'Auswahl gespeichert. Aktualisierung beim nächsten Einschalten.';
-    } catch(e) { if(generation===this.generation) this.message=metzEpgProblem(e); }
+    } catch(e) { if(generation===this.generation){this.message='';this.actionError=metzEpgProblem(e);} }
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
-  async refresh() {
+  requestConfirmation(kind,title,detail,station=null,event=null) {
+    if(this.confirmation)return;
+    const active=this.shadowRoot.activeElement;
+    const focus=active ? ['act','event','watch'].find(k=>active.dataset[k]!==undefined):null;
+    this.confirmation={kind,title,detail,station,event,generation:this.generation,entity:this.entity,
+      phase:this.phase,focus:focus?{key:focus,value:active.dataset[focus]}:null};
+    this.render();
+  }
+  hasApproval(approval,kind,station=null,event=null) {
+    return approval===this.approvedConfirmation && !!approval && approval.kind===kind &&
+      approval.generation===this.generation && approval.entity===this.entity && approval.phase===this.phase &&
+      (!station || (approval.station?.station_id===station.station_id&&metzEpgSameEvent(approval.event,event)));
+  }
+  confirmationValid(pending) {
+    if(!pending||pending.generation!==this.generation||pending.entity!==this.entity||
+        pending.phase!==this.phase||!this.canControl)return false;
+    if(pending.kind==='refresh')return !this.data?.manual_busy&&!this.data?.refreshing;
+    const chosen=this.resolveSelection(pending.station,pending.event);
+    if(!chosen||this.selected?.station.station_id!==chosen.station.station_id||
+        !metzEpgSameEvent(this.selected?.event,chosen.event))return false;
+    if(pending.kind==='watch')return !this.isPlaying(chosen.station,chosen.event)&&
+        Date.parse(chosen.event.start)<=Date.now()&&Date.parse(chosen.event.end)>Date.now();
+    return !this.data?.manual_busy&&!this.scheduledTimer(chosen.station,chosen.event)&&Date.parse(chosen.event.start)>Date.now();
+  }
+  finishConfirmation(accepted) {
+    const pending=this.confirmation;
+    if(!pending)return;
+    this.confirmation=null;
+    if(accepted&&(!this.confirmationValid(pending)||this.busy)){
+      this.actionError='TV-Zustand oder Programmdaten haben sich geändert. Bitte erneut versuchen.';
+      accepted=false;
+    }
+    this.render();
+    if(pending.focus){
+      [...this.shadowRoot.querySelectorAll('button')].find(b=>b.dataset[pending.focus.key]===pending.focus.value)?.focus();
+    }
+    if(!accepted)return;
+    this.approvedConfirmation=pending;
+    try {
+      if(pending.kind==='refresh')return this.refresh(pending);
+      if(pending.kind==='watch')return this.watch(pending.station,pending.event,pending);
+      if(pending.kind==='record')return this.record(pending);
+    } finally { this.approvedConfirmation=null; }
+  }
+  async refresh(approval=null) {
     if(this.busy || this.data?.manual_busy || this.data?.refreshing || !this.canControl) return;
     const wake = this.phase === 'off';
-    if(wake && !window.confirm('Der Fernseher wird für die EPG-Aktualisierung kurz eingeschaltet und danach wieder in Standby versetzt. Fortfahren?')) return;
+    if(wake && !this.hasApproval(approval,'refresh')){
+      this.requestConfirmation('refresh','TV einschalten und aktualisieren?', 'Danach kehrt der TV nach Möglichkeit in Standby zurück.');
+      return;
+    }
     const generation=this.generation, entity=this.entity;
-    this.busy=true;this.message='';this.render();
+    this.busy=true;this.message=this.actionError='';this.render();
     try {
       const result=await this.call('refresh_epg_cache',{wake_if_off:wake},entity);
       if(generation!==this.generation)return;
       this.data=result;
       this.message='Aktualisierung angefordert.';
-    } catch(e) { if(generation===this.generation)this.message=metzEpgProblem(e); }
+    } catch(e) { if(generation===this.generation){this.message='';this.actionError=metzEpgProblem(e);} }
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
   async keepTVOn() {
@@ -230,44 +286,53 @@ class MetzEpgCard extends HTMLElement {
     const generation=this.generation, entity=this.entity;
     // Do not block this time-sensitive flag on an unrelated in-flight cache read.
     this.dataRevision++;
-    this.keepingTVOn=true;this.render();
+    this.keepingTVOn=true;this.message=this.actionError='';this.render();
     try {
       const result=await this.call('keep_epg_tv_on',{},entity);
       if(generation!==this.generation)return;
       this.data=result;
       this.message='Der Fernseher bleibt eingeschaltet.';
-    } catch(e){if(generation===this.generation)this.message=metzEpgProblem(e);}
+    } catch(e){if(generation===this.generation){this.message='';this.actionError=metzEpgProblem(e);}}
     finally {if(generation===this.generation){this.keepingTVOn=false;this.render();}}
   }
-  async watch(station,event) {
+  async watch(station,event,approval=null) {
     const current=this.resolveSelection(station,event);
     if(!current)return;
     ({station,event}=current);
     if(this.busy || this.isPlaying(station,event) || !this.canControl ||
         Date.parse(event.start)>Date.now() || Date.parse(event.end)<=Date.now()) return;
     const wake=this.phase==='off', entity=this.entity, generation=this.generation;
-    if(wake && !window.confirm('Fernseher einschalten und „'+station.station_name+'“ ansehen?')) return;
+    if(wake && !this.hasApproval(approval,'watch',station,event)){
+      this.selected={station,event};
+      this.requestConfirmation('watch','TV einschalten?', 'Sender „'+station.station_name+'“ ansehen.', station,event);
+      return;
+    }
     this.selected={station,event};
     this.busy=true;
+    this.actionError='';
     this.message=wake?'Fernseher wird eingeschaltet, warte auf Senderbestätigung …':'Sender wird gewählt …';
     this.render();
     try {
       const result=await this.call('watch_station',{station_id:station.station_id,wake_if_off:wake},entity);
       if(generation!==this.generation)return;
       this.message='Sender bestätigt: '+(result.station_name || station.station_name);
-    } catch(e) { if(generation===this.generation)this.message=metzEpgProblem(e); }
+    } catch(e) { if(generation===this.generation){this.message='';this.actionError=metzEpgProblem(e);} }
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
-  async record() {
+  async record(approval=null) {
     this.reconcileSelection();
     const selected = this.selected;
     if(!selected || this.scheduledTimer(selected.station,selected.event) || this.data?.manual_busy || !this.canControl || Date.parse(selected.event.start) <= Date.now() || this.busy) return;
     const {station,event}=selected, entity=this.entity, generation=this.generation;
     const wake=this.phase==='off';
-    if (!window.confirm('Aufnahmetimer für „'+event.title+'“ anlegen?'+
-        (wake?' Der TV wird dafür bei Bedarf kurz eingeschaltet und danach in Standby versetzt.':'')+
-        (station.stale?' Die älteren Programmdaten werden dabei überprüft.':''))) return;
-    this.busy=true;this.message='Programmdaten und Timer werden geprüft …';this.render();
+    if(!this.hasApproval(approval,'record',station,event)){
+      this.requestConfirmation('record','Aufnahme programmieren?',
+        '„'+event.title+'“ · '+metzEpgDate(event.start)+'–'+metzEpgClock(event.end)+
+        (wake?' · TV wird kurz eingeschaltet und danach ggf. in Standby versetzt.':'')+
+        (station.stale?' Ältere Programmdaten werden überprüft.':''),station,event);
+      return;
+    }
+    this.busy=true;this.actionError='';this.message='Programmdaten und Timer werden geprüft …';this.render();
     try {
       const result=await this.call('create_timer',{station_id:station.station_id,start:event.start,
         duration_minutes:Math.ceil((Date.parse(event.end)-Date.parse(event.start))/60000),
@@ -280,7 +345,7 @@ class MetzEpgCard extends HTMLElement {
         'Aufnahmetimer war bereits vorhanden: '+result.timer.title;
       if(result.power_result==='standby')this.message+=' · TV wieder im Standby.';
       if(result.power_result==='kept_on')this.message+=' · TV vorsichtshalber angelassen. Bitte Zustand prüfen.';
-    } catch(e) { if(generation===this.generation) this.message=metzEpgProblem(e); }
+    } catch(e) { if(generation===this.generation){this.message='';this.actionError=metzEpgProblem(e);} }
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
   render() {
@@ -300,8 +365,16 @@ class MetzEpgCard extends HTMLElement {
     const status=(data?.manual_busy || ['error','kept_on'].includes(data?.manual_status) ? manualLabels[data.manual_status] :
       data?.refreshing?'EPG wird aktualisiert':({on:'TV erreichbar',off:'TV im Standby oder nicht erreichbar',turning_on:'TV wird eingeschaltet',turning_off:'TV schaltet ab'}[this.phase]||'TV-Zustand wird ermittelt'))+progress+storage;
     this.reconcileSelection();
+    if(this.confirmation&&!this.confirmationValid(this.confirmation)){
+      this.confirmation=null;
+      this.actionError='TV-Zustand oder Programmdaten haben sich geändert. Bitte erneut versuchen.';
+    }
+    const confirmation=this.confirmation;
+    const oldDialogFocus=this.shadowRoot.activeElement?.dataset?.act;
     const sel=this.selected;
     const event=sel?.event;
+    const actionFeedback=`<output role="status">${metzEpgEsc(this.message)}</output>
+      <div class="error action-error" role="alert">${metzEpgEsc(this.actionError)}</div>`;
     const scroll=this.shadowRoot.querySelector('.scroll')?.scrollLeft || 0;
     const stationScroll=this.shadowRoot.querySelector('.stations')?.scrollTop || 0;
     this.shadowRoot.innerHTML=`<style>
@@ -356,6 +429,13 @@ class MetzEpgCard extends HTMLElement {
       .stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:7px;max-height:230px;overflow:auto;margin:8px 0}
       .stations label{display:flex;align-items:center;gap:5px}.settings{margin:8px 0;padding:10px;border:1px solid var(--divider-color,#8886);border-radius:8px}
       output{display:block;margin-top:8px;overflow-wrap:anywhere}.status{margin-top:4px}
+      output:empty,.error:empty{display:none}
+      .error{color:var(--error-color,#b92d2d)}
+      dialog{color:inherit;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#8886);border-radius:14px;padding:20px;max-width:min(420px,calc(100vw - 64px));box-shadow:0 12px 40px #0005}
+      dialog::backdrop{background:#0007}
+      dialog.inline-confirm{position:static;margin:12px auto;width:auto;box-shadow:none}
+      dialog h3{margin:0 0 10px}dialog p{overflow-wrap:anywhere}
+      dialog .toolbar{justify-content:flex-end;margin-bottom:0}
       .record,.timer-mark{color:var(--error-color,#b92d2d);font-weight:650}
       </style><ha-card>
         <header><h2>${metzEpgEsc(this.cfg.title || 'Metz Programmübersicht')}</h2>
@@ -363,6 +443,7 @@ class MetzEpgCard extends HTMLElement {
         <div class="status sub">${metzEpgEsc(status)}
         ${data?.manual_status==='error'?` · <span title="${metzEpgEsc(data.manual_message)}">${metzEpgEsc(metzEpgProblem(data.manual_message))}</span>`:''}
         ${data?.manual_busy&&data?.manual_initial_power==='off'&&data?.manual_status!=='returning'?` <button data-act="keep-on" ${this.keepingTVOn||!this.canKeepOn?'disabled':''}>TV anlassen</button>`:''}</div>
+        <div class="error" role="alert">${metzEpgEsc(this.cacheError)}</div>
         ${this.settings?`<div class="settings"><b>Sender auswählen</b> <span class="sub" id="selection-count">${this.draft.length} ausgewählt</span>
           <div class="toolbar"><label>Erste <input id="preset-stations" type="number" min="1" max="${catalog.length}" value="${Math.max(1,this.presetCount??(this.draft.length||Math.min(6,catalog.length)))}" ${!catalog.length?'disabled':''} style="width:5em"> Sender</label>
           <button data-act="select-first" ${!catalog.length?'disabled':''}>Übernehmen</button><button data-act="select-all" ${!catalog.length?'disabled':''}>Alle auswählen</button><button data-act="select-none" ${!catalog.length?'disabled':''}>Auswahl leeren</button></div>
@@ -376,6 +457,7 @@ class MetzEpgCard extends HTMLElement {
           <b>${metzEpgDate(this.windowStart)} – ${metzEpgClock(end)}</b>${showNow?'<small class="now-clock">Jetzt: '+metzEpgClock(now)+'</small>':''}
           <button data-act="refresh" ${this.busy||data?.manual_busy||data?.refreshing||!this.canControl?'disabled':''}>${this.phase==='off'?'TV einschalten und aktualisieren':'Aktualisieren'}</button>
           ${this.phase==='off'?'<small class="standby-hint">(Danach automatisch zurück in Standby)</small>':''}</div>
+        ${!event?actionFeedback:''}
         ${rows.length?`<div class="scroll"><div class="grid"><div class="row"><div class="station">Sender</div><div class="axis">${Array.from({length:6},(_,i)=>`<span>${metzEpgClock(this.windowStart+i*1800000)}</span>`).join('')}${marker}</div></div>
         ${rows.map((s,si)=> {
           const events=metzEpgArray(s.events).map((e,i)=>({e,i})).filter(({e})=>metzEpgEvent(e)&&Date.parse(e.start)<end&&Date.parse(e.end)>this.windowStart);
@@ -397,15 +479,44 @@ class MetzEpgCard extends HTMLElement {
           <h3>${metzEpgEsc(event.title)}</h3><p>${metzEpgEsc(event.short)}</p><p>${metzEpgEsc(event.long)}</p>
           ${Date.parse(event.start)<=now&&Date.parse(event.end)>now?`<button data-act="watch-detail" ${this.busy||this.isPlaying(sel.station,event,now)||!this.canControl?'disabled':''}>${this.isPlaying(sel.station,event,now)?'Läuft bereits':'▶ Jetzt ansehen'}</button>`:''}
           <button class="record" data-act="record" ${this.busy||this.scheduledTimer(sel.station,event)||data?.manual_busy||!this.canControl||Date.parse(event.start)<=now?'disabled':''}>${this.scheduledTimer(sel.station,event)?'● Aufnahme programmiert':'● Aufnehmen'}</button>
-          <button data-act="close">Schließen</button>${sel.station.stale?'<p class="sub">Programmdaten sind älter. Vor dem Anlegen werden sie am TV überprüft.</p>':''}<output role="status">${metzEpgEsc(this.message)}</output></section>`:''}`;
+          <button data-act="close">Schließen</button>${sel.station.stale?'<p class="sub">Programmdaten sind älter. Vor dem Anlegen werden sie am TV überprüft.</p>':''}${actionFeedback}</section>`:''}`;
         }).join('')}</div></div>`:'<div class="empty">Klicke auf „Aktualisieren“, um die ersten sechs TV-Sender zu laden. Anschließend kannst du die Auswahl über „Sender“ ändern.</div>'}
-        ${!event?`<output role="status">${metzEpgEsc(this.message)}</output>`: ''}
+        ${confirmation?`<dialog aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+          <h3 id="confirm-title">${metzEpgEsc(confirmation.title)}</h3><p id="confirm-detail">${metzEpgEsc(confirmation.detail)}</p>
+          <div class="toolbar"><button data-act="cancel-confirm" autofocus>Abbrechen</button><button data-act="accept-confirm" ${this.busy?'disabled':''}>Bestätigen</button></div>
+        </dialog>`:''}
       </ha-card>`;
+    const dialog=this.shadowRoot.querySelector('dialog');
+    if(dialog){
+      dialog.addEventListener('cancel',e=>{e.preventDefault();this.finishConfirmation(false);});
+      try {
+        dialog.showModal();
+      } catch {
+        // Older embedded WebViews may not support modal dialogs. Present
+        // the same explicit choice inline, disabling the surrounding card.
+        dialog.classList.add('inline-confirm');
+        dialog.setAttribute('open','');
+        dialog.setAttribute('role','dialog');
+        for(const sibling of dialog.parentElement.children){
+          if(sibling!==dialog)sibling.setAttribute('inert','');
+        }
+        dialog.addEventListener('keydown',e=>{
+          if(e.key==='Escape'){e.preventDefault();this.finishConfirmation(false);}
+        });
+        dialog.querySelector('[data-act="cancel-confirm"]').focus();
+      }
+      if(oldDialogFocus==='accept-confirm'&&!this.busy)dialog.querySelector('[data-act="accept-confirm"]').focus();
+    }
     const scroller=this.shadowRoot.querySelector('.scroll'); if(scroller)scroller.scrollLeft=scroll;
     const stationScroller=this.shadowRoot.querySelector('.stations'); if(stationScroller)stationScroller.scrollTop=stationScroll;
     this.shadowRoot.querySelector('ha-card').onclick=e=>{
       const button=e.target.closest('button');
       if(!button||button.disabled||!this.shadowRoot.contains(button))return;
+      if(this.confirmation){
+        if(button.dataset.act==='cancel-confirm'||button.dataset.act==='accept-confirm')
+          this.finishConfirmation(button.dataset.act==='accept-confirm');
+        return;
+      }
       if(button.dataset.watch){
         const chosen=this.resolveIndex(rows,button.dataset.watch);
         if(chosen)this.watch(chosen.station,chosen.event);
@@ -417,7 +528,6 @@ class MetzEpgCard extends HTMLElement {
         const same=this.selected?.station.station_id===chosen.station.station_id &&
           metzEpgSameEvent(this.selected.event,chosen.event);
         this.selected=same?null:chosen;
-        this.message='';
         this.render();return;
       }
       switch(button.dataset.act){
@@ -425,12 +535,12 @@ class MetzEpgCard extends HTMLElement {
         case 'select-first':{
           const count=Number(this.shadowRoot.querySelector('#preset-stations').value);
           if(!Number.isInteger(count)||count<1||count>catalog.length){
-            this.message='Bitte eine Anzahl von 1 bis '+catalog.length+' wählen.';
+            this.actionError='Bitte eine Anzahl von 1 bis '+catalog.length+' wählen.';
             break;
           }
           this.presetCount=count;
           this.draft=catalog.slice(0,count).map(s=>s.station_id);
-          this.message='';
+          this.actionError='';
           break;
         }
         case 'select-all':this.draft=[...new Set(catalog.map(s=>s.station_id))];this.presetCount=this.draft.length;break;

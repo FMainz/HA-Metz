@@ -41,7 +41,6 @@ section{padding:16px;border-radius:16px;background:linear-gradient(115deg,#11304
 button{color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;min-width:0;height:44px;font:600 14px system-ui;cursor:pointer;touch-action:manipulation;padding:0}
 button ha-icon:not(:defined),button ha-icon:defined + svg{display:none}
 button svg,button ha-icon{vertical-align:middle;pointer-events:none}
-button:hover{background:color-mix(in srgb,currentColor 14%,transparent)}
 button:active{transform:scale(.94)}button:focus-visible,summary:focus-visible{outline:3px solid #1cb2ba}
 button:disabled{opacity:.42;cursor:default}
 [data-key=power]{width:46px;color:#838b93;font-size:23px}
@@ -53,8 +52,6 @@ button[data-key=power]:disabled{opacity:1}
 .rocker button{font-size:23px;height:53px}
 .pad{grid-template-columns:repeat(3,1fr);gap:3px;background:#172f42;color:#fff;border-radius:42px;padding:5px}
 .pad button{border-radius:50%;background:transparent;height:48px}
-.pad button ha-icon:not(:defined),button ha-icon:defined + svg{display:none}
-button svg,button ha-icon{vertical-align:middle;pointer-events:none}
 button:hover{background:#ffffff24}.pad [data-key=ok]{background:#71e1d3;color:#0c3341}
 .pad [data-key=up]{grid-column:2}.pad [data-key=left]{grid-column:1}.pad [data-key=down]{grid-column:2}
 .colors button:before{content:'';display:block;width:52%;height:7px;background:var(--ink);border-radius:6px;margin:auto}
@@ -209,7 +206,7 @@ class MetzRemoteCard extends HTMLElement {
   }
   setConfig(config) {
     if ((config?.entity && (typeof config.entity !== 'string' || !config.entity.startsWith('media_player.'))) || (config?.remote && (typeof config.remote !== 'string' || !config.remote.startsWith('remote.'))))
-      throw Error('Bitte entity (Media Player) und remote (Fernsteuerung) angeben.');
+      throw Error('Ungültige Entitäts-ID: entity muss mit media_player., remote mit remote. beginnen.');
     this.config = config;
     this.render();
   }
