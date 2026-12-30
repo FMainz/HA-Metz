@@ -185,6 +185,103 @@ Die Antwort ist nach Entitäts-ID gegliedert. Eine Sendung enthält `event_id`, 
 
 **Nur Sender mit EPG-Daten** (`only_with_data: true`) blendet bei Mehrfachauswahl und „Alle“ Fehler und leere Einträge aus. Die Anzahl der Abfragen bleibt gleich. Die Zusammenfassung `summary` enthält `requested` (angefordert), `with_data` (mit Programmdaten), `empty` (erfolgreich, aber leer) und `failed` (fehlgeschlagen). Zusammen mit `remaining` ergeben die letzten drei Werte die angeforderte Anzahl. Bei Fehlern bleiben Sendername und Programmplatz sichtbar, soweit bekannt. Der TV-Status `01 ff` zählt beim EPG als Fehler, da seine Ursache unklar ist.
 
+### Metz Programmübersicht (EPG-Karte, Beta)
+
+Die zusätzliche Dashboard-Karte **Metz Programmübersicht** wird wie
+die Fernbedienung automatisch als Karte angeboten. In der Karte unter
+**Aktualisieren** lädt bei der ersten Verwendung auch ohne vorherige
+Senderauswahl die Senderliste und die ersten bis zu sechs TV-Sender.
+Unter **Sender** die Anzahl der ersten Sender direkt auswählen oder
+individuell per Checkbox zusammenstellen (keine feste Anzahlbegrenzung), Vorschauzeitraum
+(1–7 Tage, Standard 3) einstellen und Auswahl speichern. Die Senderliste,
+die Einstellung und die
+letzten Programmdaten werden pro Fernseher in Home Assistant dauerhaft
+gespeichert, nicht im Browser. Mehrere Karten desselben TV nutzen diese
+gemeinsame Senderauswahl.
+
+Bei erreichbarem TV werden die gewählten Sender im Hintergrund
+nacheinander abgefragt (beim Einschalten bzw. neu erkannten EPG-Standby und
+ungefähr stündlich nach Abschluss des vorherigen Abrufs). Die Karte zeigt bei längeren Aktualisierungen den Fortschritt an. Automatische Aktualisierungen wecken den TV nicht
+und schalten keinen Sender um. Der Topas 65TY91 meldete am 29.12.2026
+während seiner eigenen EPG-Aktualisierung trotz ausgeschaltetem Bildschirm
+`PowerState=0` und `ActiveDevice=0`. Der native EPG-Abruf funktionierte
+in diesem Zustand. Ein 72-Stunden-Abruf für Das Erste HD lieferte 78
+Sendungen und rund 71 Stunden tatsächliche Vorschau, bis 01.01.2027
+19:00 Uhr (Ortszeit). Keine Power- oder Senderbefehle waren erforderlich.
+Die verfügbare Reichweite ist geräte- und senderabhängig.
+
+**Aktualisieren** prüft vorher den TV-Zustand erneut. War der TV bereits
+erreichbar (auch während seiner eigenen EPG-Aktualisierung), bleibt sein
+Zustand unverändert. Bei einem zuvor nicht erreichbaren, als Standby
+erkannten TV wird nach ausdrücklicher Bestätigung und mit konfigurierter
+MAC-Adresse vorübergehend Wake-on-LAN ausgelöst. Nach Ende der Abfrage
+wird nur dann die Standby-Rückkehr versucht, wenn kein HA-Bedienbefehl
+erfolgte, der TV unverändert auf demselben internen TV-Sender steht und
+keine laufende oder in den nächsten 30 Minuten anstehende Aufnahme aus der Timerliste
+erkennbar ist. Bei HDMI/CEC, unklarer Rückmeldung oder Benutzereingriff
+bleibt der TV an; auf der Karte erscheint ein Hinweis. **TV anlassen**
+hebt die automatische Standby-Rückkehr auf, solange noch kein
+Ausschaltbefehl gesendet wurde. Physische Bedienung am gleichen Sender ist
+über die Schnittstelle nicht zuverlässig feststellbar. Der automatische
+Power-Zyklus zur manuellen EPG-Aktualisierung wurde am Topas mit Home Assistant erfolgreich ausprobiert.
+
+Bei ausgeschaltetem Fernseher bleiben die vorhandenen, noch zukünftigen
+Programmdaten sowie kürzlich abgelaufene Sendungen auch nach einem HA-Neustart nutzbar. Die Karte kennzeichnet
+ältere Daten und zeigt je Sender das Ende des tatsächlich vorhandenen
+Programms. Fehler oder leere Antworten löschen keine noch gültigen
+Daten aus dem letzten erfolgreichen Abruf. Wenn die Daten abgelaufen
+sind, bleibt das Zeitfenster leer statt fiktiver Sendungen.
+
+Mit den Pfeilen und Tagesbuttons durch die Zeitachse navigieren. Die drei
+Stunden breite Ansicht verschiebt sich je Pfeilklick um zweieinhalb Stunden,
+dadurch bleiben 30 Minuten sichtbar. Rückwärts endet die Navigation 15–30 Minuten vor der aktuellen Uhrzeit.
+Eine gestrichelte Jetzt-Linie durch alle Sender markiert die aktuelle Zeit.
+Kürzlich beendete Sendungen bleiben, sofern bereits im Cache vorhanden, bis
+30 Minuten nach ihrem Ende in Grau sichtbar. Es werden keine historischen
+Sendungen nachträglich abgerufen. Eine
+Sendung anklicken: Kurz-/Langbeschreibung und Sendezeit erscheinen
+direkt unter der ausgewählten Senderzeile, nicht am Ende der Liste. Mit **Aufnehmen** und Bestätigung wird
+ein zukünftiger Aufnahmetimer auf dem Gerät angelegt. Ist der TV im Standby,
+wird er nach Bestätigung vorübergehend geweckt und danach nur unter
+sicheren Bedingungen wieder ausgeschaltet. Bereits erreichbare TV bleiben
+an. Auch ältere EPG-Daten werden vor der Programmierung anhand der Sendungs-ID
+und Sendezeiten am TV überprüft.
+Die Dauer wird nötigenfalls auf volle Minuten aufgerundet. Bestätigte
+Aufnahmen werden mit rotem Punkt und deaktiviertem Button „Aufnahme programmiert“
+markiert. Bei erreichbarem TV wird die Timerliste regelmäßig ausgelesen;
+im Standby bleiben zuletzt bestätigte Daten sichtbar. Eine extern geänderte
+Timerliste wird erst bei erneuter Erreichbarkeit erkannt.
+Aktuell laufende Sendungen haben zusätzlich **▶ Jetzt ansehen**. Bei
+sehr schmalen Sendungskacheln erscheint Play nur im Infobereich, damit
+die Kachel anklickbar bleibt und benachbarte Sendungen nicht überdeckt.
+Die bereits auf dem TV gewählte laufende Sendung wird grün hinterlegt,
+hat kein Play-Symbol in der Übersicht und zeigt im Infobereich den
+deaktivierten Button **Läuft bereits**. Die Markierung folgt der
+gemeldeten Sender-ID. Die
+Aktion `metz.watch_station` weckt einen ausgeschalteten TV nach
+Bestätigung über Wake-on-LAN, wartet auf die bestätigte Erreichbarkeit,
+wählt bei Bedarf die Eingangsquelle Metz-TV und wartet auf deren
+Bestätigung. Erst dann wird der Sender über seine interne ID gewählt
+und die Sender-ID des Hauptbilds geprüft. Es gibt keine feste
+Einschaltwartezeit; die Aktualisierungen sind zeitlich begrenzt.
+Der Fernseher bleibt eingeschaltet. Eine andere HA-TV-Bedienung stoppt
+die noch wartende Senderwahl. Während natürlichem EPG-Standby kann
+`PowerState=0` auch bei ausgeschaltetem Bildschirm erscheinen; die
+Schnittstelle bestätigt dann den Sender, jedoch nicht den Bildschirmstatus.
+Der Ablauf wurde am Topas mit Home Assistant bestätigt: der TV startete aus Standby und wechselte zum gewünschten Sender.
+Erinnerungen und eine eigene Timerverwaltung in der Karte sind noch geplant.
+
+YAML-Alternative:
+
+```yaml
+type: custom:metz-epg-card
+entity: media_player.metz_topas
+title: Metz Programmübersicht
+```
+
+Die Offline-Vorschau in `card/epg-vorschau.html` verwendet ausschließlich
+simulierte Programmdaten und HA-Aktionen. Die EPG-Karte wurde am Topas mit Home Assistant einschließlich der Auswahl von zehn Sendern live getestet.
+
 ### Aufnahmetimer auslesen
 
 Unter **Entwicklerwerkzeuge → Aktionen → Aufnahmetimer auslesen** den Metz Media Player als Ziel wählen. Die Aktion `metz.get_timers` fragt den eingeschalteten Fernseher einmalig ab. Sie öffnet kein Menü und verändert keine Timer. Die Taste „Aufnahmetimer“ öffnet weiterhin das Menü am Gerät.
@@ -205,7 +302,52 @@ Beim Senderwechsel lief die erste Aufnahme weiter. `metz.get_timers` zeigte zwei
 
 Beim Topas mit Firmware V2.33A wird die reine Timerantwort `01 ff` als leere Liste behandelt. Ein Verbindungsfehler wird als Fehler gemeldet.
 
-### Experimentelle direkte Timerprogrammierung (Testkonsole, noch nicht in HA freigegeben)
+### Aufnahmetimer anlegen und löschen (Beta)
+
+Die Aktionen `metz.create_timer` und `metz.delete_timer` stehen im
+Beta-Stand bereit. Sie richten sich an genau den gewünschten Metz Media Player und wechseln nicht den Sender. Beim Anlegen kann optional `wake_if_off: true` den TV vorübergehend wecken; ohne diese Option muss er erreichbar sein. Löschen benötigt einen erreichbaren TV und weckt ihn nicht.
+Die Sender-ID muss einem TV-Sender der eingelesenen Senderliste entsprechen.
+
+Beispiel für einen zukünftigen Timer (Entitäts-ID, Sender-ID und Datum anpassen):
+
+```yaml
+action: metz.create_timer
+target:
+  entity_id: media_player.metz_topas
+data:
+  station_id: 90
+  start: "2027-01-01T20:15:00+01:00"
+  duration_minutes: 60
+```
+
+Der Beginn ist ein ISO-Zeitstempel in UTC oder mit explizitem UTC-Offset.
+Aufnahmebeginn muss in der Zukunft liegen; die Dauer wird als ganze
+Minuten angegeben. Optional liefert eine Aktion mit `response_variable`
+die tatsächlich in der Timerliste gefundenen Daten (`created`,
+`timer` mit Timer-ID, Titel, Zeitfenster usw.). Ein exakt gleicher
+Timer des bekannten Programmplatzes wird nicht erneut angelegt.
+Bei abweichenden Sendezeiten gelten die vom Fernseher gemeldeten Zeiten.
+
+Zum Löschen zunächst die Timerliste mit `metz.get_timers` lesen und die
+gewünschte Timer-ID verwenden:
+
+```yaml
+action: metz.delete_timer
+target:
+  entity_id: media_player.metz_topas
+data:
+  timer_id: 16793150  # Beispiel: durch die ID des eigenen Timers ersetzen
+```
+
+Die Aktion erlaubt nur Timer, deren Startzeit noch in der Zukunft liegt.
+Das Zeitfenster ist keine Garantie für tatsächliche Aufnahmeaktivität,
+insbesondere bei konfiguriertem Vorlauf. Bei Zweifeln den TV-Timer prüfen.
+Die optionale Antwort enthält `deleted: true` und `timer_id`, sobald
+die Timer-ID nicht mehr in der Liste steht. Bei unklarer Rückmeldung
+nicht erneut anlegen oder löschen, sondern zuerst die Timerliste lesen.
+Am Topas wurde das Anlegen über die HA-EPG-Karte aus Standby und die anschließende vollständige Aufnahme mit dunklem Bildschirm erfolgreich geprüft (29.–30.12.2026). Wegen des Schutzfensters von 30 Minuten blieb der TV bei dem kurz bevorstehenden Timer zunächst an und wurde danach manuell in Standby versetzt. Die automatische Rückkehr bei einem weiter in der Zukunft liegenden Timer und das Löschen über die HA-Aktion sind noch live zu prüfen; der native Löschbefehl wurde bereits erfolgreich am Gerät getestet. Während der Aufnahme kann der TV erreichbar sein und `PowerState=0` melden, obwohl der Bildschirm dunkel ist.
+
+### Direkte Timerprogrammierung in der Testkonsole
 
 Die Metz-Protokollspezifikation MGF6XX V1.1.10 dokumentiert das Anlegen
 (`0x0098`, Abschnitt 4.11) mit Sender-ID, UTC-Start und Dauer in Minuten
@@ -216,9 +358,12 @@ erfolgreich geprüft. Der TV legte einen fünfminütigen Testtimer für
 Sender-ID 90 (Das Erste HD, Programmplatz 1) an, meldete eine neue
 Timer-ID, ordnete den EPG-Titel zu und übernahm das angeforderte
 Zeitfenster sekundengenau. Der Timer wurde vor Beginn über dieselbe ID
-gelöscht und war anschließend nicht mehr in der Liste. Die bestehende
-HA-Integration ist unverändert; die Schreibbefehle sind zunächst nur
-in der Testkonsole verfügbar.
+gelöscht und war anschließend nicht mehr in der Liste. Die
+HA-Aktionen verwenden dieselben Protokollbefehle.
+
+Der Konsolenbefehl `status` zeigt zur Diagnose zusätzlich die unveränderte
+SOAP-Antwort mit Zeitstempel an. Es erfolgt nur eine lesende GetDeviceList-Abfrage;
+ob besondere TV-Hinweise darin gemeldet werden, ist noch offen.
 
 Wenn der Fernseher ohnehin eingeschaltet ist, kann in `tools/metz_test.py`
 zunächst `timer` die vorhandene Liste lesen. Ein Beispiel für einen

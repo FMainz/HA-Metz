@@ -40,6 +40,70 @@ class GuideTest(unittest.TestCase):
         self.api.get_timers.return_value = []
         self.assertEqual(self.m.guide.read_timers("tv"), {"count": 0, "timers": []})
 
+    def test_create_recording_timer_and_duplicate(self):
+        timer = self.m.mecari.TimerEntry(123, 42, 2000, 2300, 1, "", bytes(8), "Test", "")
+        self.api.get_timers.side_effect = [[], [timer], [timer]]
+        self.api.create_timer.return_value = 123
+        start = "1970-01-01T01:33:20+01:00"
+        result = self.m.guide.create_recording_timer("tv", 90, 1, start, 5)
+        self.assertTrue(result["created"])
+        self.assertEqual(result["timer"]["timer_id"], 123)
+        self.assertEqual(result["timer"]["start"], "1970-01-01T00:33:20+00:00")
+        self.api.create_timer.assert_called_once_with("tv", 90, 2000, 5)
+        result = self.m.guide.create_recording_timer("tv", 90, 1, start, 5)
+        self.assertFalse(result["created"])
+        self.assertEqual(result["timer"]["timer_id"], 123)
+        self.api.create_timer.assert_called_once()
+
+    def test_create_recording_timer_invalid_before_io(self):
+        for sid, start, duration in (
+            (0, "1970-01-01T00:33:20+00:00", 5),
+            (90, "1970-01-01T00:33:20", 5),
+            (90, "1970-01-01T00:10:00+00:00", 5),
+            (90, "1970-01-01T00:33:20Z", 0),
+            (90, "1970-01-01T00:33:20Z", 2.5),
+        ):
+            with self.assertRaises(ValueError):
+                self.m.guide.create_recording_timer("tv", sid, 1, start, duration)
+        self.api.get_timers.assert_not_called()
+        self.api.create_timer.assert_not_called()
+
+    def test_create_ambiguous_never_retries(self):
+        self.api.get_timers.side_effect = [[], []]
+        self.api.create_timer.return_value = 123
+        start = "1970-01-01T00:33:20Z"
+        with self.assertRaisesRegex(self.m.MetzError, "not yet in the list"):
+            self.m.guide.create_recording_timer("tv", 90, 1, start, 5)
+        self.api.create_timer.assert_called_once()
+        self.api.create_timer.reset_mock()
+        self.api.create_timer.side_effect = self.m.MetzError("timeout")
+        self.api.get_timers.side_effect = [[]]
+        with self.assertRaisesRegex(self.m.MetzError, "before retrying"):
+            self.m.guide.create_recording_timer("tv", 90, 1, start, 5)
+        self.api.create_timer.assert_called_once()
+
+    def test_delete_recording_timer_verified(self):
+        timer = self.m.mecari.TimerEntry(123, 42, 2000, 2300, 1, "", bytes(8), "Test", "")
+        self.api.get_timers.side_effect = [[timer], []]
+        self.assertEqual(self.m.guide.delete_recording_timer("tv", 123),
+                         {"deleted": True, "timer_id": 123})
+        self.api.delete_timer.assert_called_once_with("tv", 123)
+
+    def test_delete_blocks_current_or_missing_timer(self):
+        timer = self.m.mecari.TimerEntry(123, 42, 1000, 2300, 1, "", bytes(8), "Test", "")
+        self.api.get_timers.side_effect = [[timer], []]
+        for match in range(2):
+            with self.assertRaises(ValueError):
+                self.m.guide.delete_recording_timer("tv", 123)
+        self.api.delete_timer.assert_not_called()
+
+    def test_delete_not_verified(self):
+        timer = self.m.mecari.TimerEntry(123, 42, 2000, 2300, 1, "", bytes(8), "Test", "")
+        self.api.get_timers.side_effect = [[timer], [timer]]
+        with self.assertRaisesRegex(self.m.MetzError, "still in the list"):
+            self.m.guide.delete_recording_timer("tv", 123)
+        self.api.delete_timer.assert_called_once()
+
     def test_details_main_picture(self):
         self.api.get_epg_details.return_value = self.m.mecari.EpgDetails("Ä", "Lang", "B", "Text")
         result = self.m.guide.read_epg("tv")
@@ -107,6 +171,16 @@ class GuideTest(unittest.TestCase):
 
 
 class BackgroundTest(unittest.IsolatedAsyncioTestCase):
+    async def test_register_timer_actions(self):
+        m = load_module()
+        hass = Mock(config=Mock(components=set()))
+        self.assertTrue(await m.async_setup(hass, {}))
+        calls = {call.args[2]: call.kwargs for call in m.async_register_platform_entity_service.call_args_list}
+        self.assertEqual(calls["get_timers"]["supports_response"], m.SupportsResponse.ONLY)
+        for action in ("create_timer", "delete_timer"):
+            self.assertEqual(calls[action]["func"], f"async_{action}")
+            self.assertEqual(calls[action]["supports_response"], m.SupportsResponse.OPTIONAL)
+
     async def test_hdmi_loads_choices_without_tuning(self):
         m = load_module()
         hass = Mock(data={}, config=Mock(language="de"))

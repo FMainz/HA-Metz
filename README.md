@@ -3,11 +3,11 @@
 [![Paketdownloads](https://img.shields.io/github/downloads/FMainz/HA-Metz/total?style=flat-square&color=red&label=Paketdownloads)](https://github.com/FMainz/HA-Metz/releases)
 
 Mit HA-Metz steuerst du deinen Metz-Classic-Fernseher direkt im Heimnetz. Du kannst die Lautstärke ändern, Sender wechseln und zwischen Fernsehen und HDMI umschalten. Beim Fernsehen siehst du auch, was gerade läuft und was als Nächstes kommt, sofern der Sender diese Informationen liefert.
-Die Fernbedienungskarte fürs Home Assistant Dashboard ist auch dabei.
+Die Fernbedienungskarte fürs Home Assistant Dashboard ist auch dabei. Ab der Testversion 0.3.0-beta.1 steht zusätzlich eine [EPG-Programmübersicht mit Aufnahmetimern](HANDBUCH.md#metz-programmübersicht-epg-karte-beta) zum Testen bereit.
 
 Getestet mit einem **Metz Topas 65TY91** mit Firmware **V2.33A**.
 
-Was momentan nicht geht: Anzeige der aktuell eingestellten Lautstärke, direktes Einschalten von CEC-Geräten durch Anwahl eines HDMI-Eingangs.
+Was momentan nicht geht: Anzeige der aktuell eingestellten Lautstärke, direktes Setzen der Lautstärke auf einen bestimmten Wert und direktes Einschalten von CEC-Geräten durch Anwahl eines HDMI-Eingangs.
 
 ## Installation und Einrichtung
 
@@ -21,6 +21,12 @@ Was momentan nicht geht: Anzeige der aktuell eingestellten Lautstärke, direktes
 Am Topas findest du die MAC-Adresse unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**. Aktiviere zum Einschalten über das Netzwerk auch **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**.
 
 [Anleitung zur manuellen Installation](HANDBUCH.md#manuelle-installation-alternative)
+
+## Beta-Version ausprobieren
+
+Die [Releases](https://github.com/FMainz/HA-Metz/releases) enthalten die Vorabversion 0.3.0-beta.1. Die stabile Version 0.2.0 bleibt verfügbar. In HACS bei der Integration die Vorabversion auswählen oder das ZIP-Paket nach der manuellen Installationsanleitung installieren. Vor dem Update eine Sicherung anlegen. Nach dem Neustart das Dashboard neu laden und die Karte **Metz Programmübersicht** hinzufügen.
+
+Die Programmierung und vollständige Ausführung einer Aufnahme aus Standby wurde auf dem Topas 65TY91 mit Version V2.33A bestätigt. Der Bildschirm bleibt bei einer solchen Aufnahme dunkel. Andere Modelle und WLAN/Wake-on-WLAN sind noch nicht verifiziert. Erinnerungen und eine separate Timerverwaltung in der Karte sind noch nicht enthalten.
 
 ## Fernbedienung ins Dashboard einfügen
 
@@ -53,7 +59,7 @@ Automatisierungen und Skripte können auch bei gesperrten Tasten über `remote.s
 - Die [Kartenanleitung](card/README.md) beschreibt die Einrichtung per YAML.
 - Was sich geändert hat, steht im [Versionsverlauf](CHANGELOG.md).
 
-Wenn du ein anderes Metz-Modell ausprobierst, freue ich mich über [Rückmeldung auf GitHub](https://github.com/FMainz/HA-Metz/issues). Nenne bitte Modell, Firmware und die Funktionen, die du getestet hast.
+Wenn du ein anderes Metz-Modell ausprobierst, freue ich mich über [Rückmeldung auf GitHub](https://github.com/FMainz/HA-Metz/issues). Nenne bitte Modell, Chassis, Firmware, LAN/WLAN und die Funktionen, die du getestet hast (insbesondere Wake-on-LAN/Wake-on-WLAN, EPG und Aufnahmetimer).
 
 ## Lizenz
 

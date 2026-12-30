@@ -289,6 +289,92 @@
     "get_timers": {
       "name": "Read recording timers",
       "description": "Read timers without opening a menu. The time window does not confirm recording activity."
+    },
+    "create_timer": {
+      "name": "Create recording timer",
+      "description": "Schedules a future recording, wakes the TV only when allowed, and verifies the timer list.",
+      "fields": {
+        "wake_if_off": {
+          "name": "Wake TV if needed",
+          "description": "Wakes the TV to schedule and restores standby when safe."
+        },
+        "expected_event_id": {
+          "name": "EPG event ID",
+          "description": "Optional: verify the programme against the TV."
+        },
+        "expected_end": {
+          "name": "EPG end",
+          "description": "Optional: exact programme end as ISO time with UTC offset."
+        },
+        "station_id": {
+          "name": "Station ID",
+          "description": "Internal ID of a TV station from the station list."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Future ISO timestamp with UTC offset (e.g. 2027-01-01T20:15:00+01:00)."
+        },
+        "duration_minutes": {
+          "name": "Duration in minutes",
+          "description": "Recording duration in whole minutes."
+        }
+      }
+    },
+    "delete_timer": {
+      "name": "Delete recording timer",
+      "description": "Delete a selected future timer by ID and verify the timer list.",
+      "fields": {
+        "timer_id": {
+          "name": "Timer ID",
+          "description": "ID from Read recording timers. Timers whose start time has passed are blocked."
+        }
+      }
+    },
+    "get_epg_cache": {
+      "name": "Read cached programme guide",
+      "description": "Read cached programme data even when the TV is off."
+    },
+    "configure_epg_cache": {
+      "name": "Configure programme guide cache",
+      "description": "Save station selection per TV and request an update when the TV is powered on.",
+      "fields": {
+        "station_ids": {
+          "name": "Station IDs",
+          "description": "List of selected TV station IDs."
+        },
+        "days": {
+          "name": "Guide days",
+          "description": "Requested time window; actual availability depends on the TV."
+        }
+      }
+    },
+    "refresh_epg_cache": {
+      "name": "Manually refresh programme guide",
+      "description": "Check TV power and refresh selected stations, optionally waking the TV temporarily.",
+      "fields": {
+        "wake_if_off": {
+          "name": "Wake TV if off, then return to standby",
+          "description": "Only if the TV was off; uncertain states, HDMI/CEC or user interaction may prevent standby."
+        }
+      }
+    },
+    "keep_epg_tv_on": {
+      "name": "Keep TV on after programme refresh",
+      "description": "Prevent automatic standby after a temporary EPG refresh."
+    },
+    "watch_station": {
+      "name": "Watch TV station",
+      "description": "Select the TV input and station ID and verify the result. Optionally wake the TV first; it remains on.",
+      "fields": {
+        "station_id": {
+          "name": "Station ID",
+          "description": "Internal station ID from the TV station list."
+        },
+        "wake_if_off": {
+          "name": "Wake TV if needed",
+          "description": "Wait for a confirmed status and TV input before selecting the station."
+        }
+      }
     }
   },
   "exceptions": {
@@ -303,6 +389,9 @@
     },
     "no_stations": {
       "message": "No matching stations. Reload the page or enter a station ID."
+    },
+    "timer_station": {
+      "message": "Station ID must identify a TV station in the loaded station list."
     }
   }
 }

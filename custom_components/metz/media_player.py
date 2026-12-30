@@ -5,7 +5,7 @@ from homeassistant.components.media_player import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .client import MetzError
-from .guide import read_epg, read_timers
+from .guide import create_recording_timer, delete_recording_timer, read_epg, read_timers
 
 from .sources import SourceEntity
 
@@ -58,14 +58,76 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
             features |= Feature.NEXT_TRACK | Feature.PREVIOUS_TRACK | Feature.PLAY_MEDIA
         return features
 
-    async def async_get_timers(self):
+    async def _timer_action(self, action, *args):
         c = self.coordinator
+        # Serialize timer reads and changes for a TV. Re-check power state
+        # when acquiring the lock; a waiting action must not wake the TV.
+        async with c.timer_lock:
+            if c.phase != "on":
+                raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
+            try:
+                result = await self.hass.async_add_executor_job(action, c.tv.host, *args)
+                if c.schedule_cache is not None:
+                    if "timers" in result:
+                        await c.schedule_cache.replace_timers(result["timers"])
+                    elif action is delete_recording_timer and result.get("deleted"):
+                        await c.schedule_cache.forget_timer(result["timer_id"])
+                return result
+            except ValueError as exc:
+                raise ServiceValidationError(str(exc)) from exc
+            except (MetzError, OSError) as exc:
+                raise HomeAssistantError(f"Timer: {exc}") from exc
+
+    async def async_get_timers(self):
+        return await self._timer_action(read_timers)
+
+    async def async_create_timer(self, station_id, start, duration_minutes,
+                                 wake_if_off=False, expected_event_id=None, expected_end=None):
+        c = self.coordinator
+        if wake_if_off or expected_event_id is not None or expected_end is not None:
+            return await c.program_recording(station_id, start, duration_minutes,
+                                             wake_if_off, expected_event_id, expected_end)
         if c.phase != "on":
             raise ServiceValidationError(translation_domain="metz", translation_key="tv_off")
+        station = c.guide.stations.get(station_id)
+        if not station or station[3] != "TV":
+            raise ServiceValidationError(translation_domain="metz", translation_key="timer_station")
+        return await self._timer_action(
+            create_recording_timer, station_id, station[1], start, duration_minutes
+        )
+
+    async def async_delete_timer(self, timer_id):
+        return await self._timer_action(delete_recording_timer, timer_id)
+
+    async def async_watch_station(self, station_id, wake_if_off=False):
         try:
-            return await self.hass.async_add_executor_job(read_timers, c.tv.host)
-        except (MetzError, OSError, ValueError) as exc:
-            raise HomeAssistantError(f"Timer: {exc}") from exc
+            return await self.coordinator.watch_station(station_id, wake_if_off)
+        except (MetzError, OSError) as exc:
+            raise HomeAssistantError(f"Senderwahl fehlgeschlagen: {exc}") from exc
+
+    async def async_get_epg_cache(self):
+        c = self.coordinator
+        await c.refresh_cached_timers()
+        return c.schedule_cache.snapshot(c.guide.stations)
+
+    async def async_configure_epg_cache(self, station_ids, days=3):
+        c = self.coordinator
+        try:
+            await c.schedule_cache.configure(station_ids, days, c.guide.stations)
+        except ValueError as exc:
+            raise ServiceValidationError(str(exc)) from exc
+        c._schedule_epg_refresh()
+        return c.schedule_cache.snapshot(c.guide.stations)
+
+    async def async_refresh_epg_cache(self, wake_if_off=False):
+        c = self.coordinator
+        c.start_manual_epg_refresh(wake_if_off)
+        return c.schedule_cache.snapshot(c.guide.stations)
+
+    async def async_keep_epg_tv_on(self):
+        c = self.coordinator
+        c.keep_epg_tv_on()
+        return c.schedule_cache.snapshot(c.guide.stations)
 
     async def async_epg_details(self, station_id=None, stations=None, only_with_data=False):
         return await self._query_epg(station_id, None, stations, only_with_data)

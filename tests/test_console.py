@@ -9,6 +9,25 @@ from tools import metz_test as m
 
 class ConsoleTest(unittest.TestCase):
     @patch("builtins.print")
+    def test_status_raw_and_parsed(self, output):
+        import client
+        tv = m.Client("192.0.2.1")
+        raw = (f'<Envelope><Body><u:GetDeviceListResponse xmlns:u="{client.SERVICE}">'
+               '<DeviceList>0;TV</DeviceList><ActiveDevice>0</ActiveDevice>'
+               '<PowerState>0</PowerState><UnknownField>example</UnknownField>'
+               '</u:GetDeviceListResponse></Body></Envelope>').encode()
+        with patch.object(client, "HTTPConnection") as factory:
+            conn = factory.return_value
+            conn.getresponse.return_value.status = 200
+            conn.getresponse.return_value.read.return_value = raw
+            m.command(tv, None, "status")
+            conn.request.assert_called_once()
+            self.assertIn("#GetDeviceList", conn.request.call_args.args[3]["SOAPAction"])
+        output.assert_any_call(raw.decode("utf-8"))
+        output.assert_any_call("PowerState=0   ActiveDevice=0")
+        output.assert_any_call("*", 0, "TV")
+
+    @patch("builtins.print")
     def test_hdmi_port(self, output):
         tv = m.Client("192.0.2.1")
         with patch.object(m.native, "mecari") as send:

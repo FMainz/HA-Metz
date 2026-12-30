@@ -66,6 +66,8 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             self.select = importlib.import_module("test_metz.select")
         self.c = Mock(phase="on", command=AsyncMock(), async_request_refresh=AsyncMock())
         self.c.epg_lock = asyncio.Lock()
+        self.c.timer_lock = asyncio.Lock()
+        self.c.schedule_cache = None
         self.c.data = module.Status({0: "Metz-TV", 16: "HDMI 1 (Chromeplayer)", 20: "Cinch AV"}, 0, 0)
         self.source = self.select.MetzInput(self.c)
 
@@ -297,6 +299,40 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "tv_off"):
             await player.async_get_timers()
         self.assertEqual(run.await_count, 2)
+
+    async def test_timer_write_actions(self):
+        player = self.player.MetzPlayer(self.c)
+        player.hass = Mock()
+        run = player.hass.async_add_executor_job = AsyncMock(return_value={"created": True})
+        self.c.guide.stations = {90: ("Erste", 1, "TV", "TV"), 289: ("Radio", 1, "Radio", "Radio")}
+        self.c.tuner_active = False
+        start = "2027-01-01T20:15:00+01:00"
+        self.assertEqual(await player.async_create_timer(90, start, 30), {"created": True})
+        run.assert_awaited_once_with(self.player.create_recording_timer, self.c.tv.host, 90, 1, start, 30)
+        run.return_value = {"deleted": True, "timer_id": 42}
+        self.assertEqual(await player.async_delete_timer(42), {"deleted": True, "timer_id": 42})
+        run.assert_awaited_with(self.player.delete_recording_timer, self.c.tv.host, 42)
+        for sid in (289, 123):
+            with self.assertRaisesRegex(ValueError, "timer_station"):
+                await player.async_create_timer(sid, start, 30)
+        self.c.phase = "off"
+        for action in (lambda: player.async_create_timer(90, start, 30), lambda: player.async_delete_timer(42)):
+            with self.assertRaisesRegex(ValueError, "tv_off"):
+                await action()
+        self.assertEqual(run.await_count, 2)
+        self.c.command.assert_not_awaited()
+
+    async def test_timer_waiting_action_rechecks_power(self):
+        player = self.player.MetzPlayer(self.c)
+        player.hass = Mock()
+        run = player.hass.async_add_executor_job = AsyncMock()
+        async with self.c.timer_lock:
+            pending = asyncio.create_task(player.async_delete_timer(42))
+            await asyncio.sleep(0)
+            self.c.phase = "off"
+        with self.assertRaisesRegex(ValueError, "tv_off"):
+            await pending
+        run.assert_not_awaited()
 
     async def test_epg_actions(self):
         player = self.player.MetzPlayer(self.c)

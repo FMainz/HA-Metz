@@ -16,7 +16,7 @@ from mecari import FUNCTION_NAMES, UNCONFIRMED, functions
 from wol import normalize_mac, wake
 from stations import parse as parse_stations
 
-HELP = """status       Quellen anzeigen (* = aktiv)
+HELP = """status       Quellen anzeigen (* = aktiv), komplette SOAP-Rohantwort
 hdmi 1       HDMI-Port direkt wählen (Test, Portnummer 1–6)
 quelle 16    Quelle anhand ihrer dezimalen ID wählen
 + / -        Lautstärke erhöhen / verringern
@@ -261,7 +261,12 @@ def command(tv, mac, line):
     if cmd == ["?"]:
         print(HELP)
     elif cmd == ["status"]:
-        state = tv.status()
+        def show_raw(body):
+            stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+            print(f"[{stamp}] SOAP-Rohantwort GetDeviceList ({len(body)} Bytes):")
+            print(body.decode("utf-8", errors="backslashreplace"))
+
+        state = tv.status(on_response=show_raw)
         print(f"PowerState={state.power}   ActiveDevice={state.active}")
         for number, name in state.sources.items():
             print("*" if number == state.active else " ", number, name)

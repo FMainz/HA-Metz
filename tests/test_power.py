@@ -165,6 +165,246 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         await self.tick(45)
         self.assertEqual(self.c.phase, "off")
 
+    def _manual_cache(self, phase):
+        self.c.phase = phase
+        self.c.data = self.m.Status({}, 0, 0) if phase == "on" else self.m.Status({}, None, None)
+        self.c.schedule_cache = Mock(manual_busy=True, manual_keep_on=False, refresh=AsyncMock())
+        self.c.async_refresh = AsyncMock()
+        self.m.get_station_id = Mock(return_value=90)
+        self.m.get_timers = Mock(return_value=[])
+        return self.c.schedule_cache
+
+    async def test_manual_epg_already_reachable_never_switches_off(self):
+        cache = self._manual_cache("on")
+        await self.c._manual_epg_refresh(True)
+        self.assertEqual(cache.manual_initial_power, "on")
+        cache.refresh.assert_awaited_once_with(self.c)
+        self.m.wake.assert_not_called()
+        self.c.tv.key.assert_not_called()
+        self.assertEqual(cache.manual_status, "complete")
+
+    async def test_manual_epg_off_without_permission_does_not_wake(self):
+        cache = self._manual_cache("off")
+        await self.c._manual_epg_refresh(False)
+        cache.refresh.assert_not_awaited()
+        self.m.wake.assert_not_called()
+        self.assertEqual(cache.manual_status, "error")
+
+    async def _wait_simulated(self, phase, seconds):
+        self.c.transition(phase)
+        self.c.shutdown = None
+        self.c.started = None
+        self.c.data = self.m.Status({}, 0, 0) if phase == "on" else self.m.Status({}, None, None)
+        return True
+
+    async def test_manual_epg_wake_refresh_restore(self):
+        cache = self._manual_cache("off")
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        await self.c._manual_epg_refresh(True)
+        self.assertEqual(cache.manual_initial_power, "off")
+        self.m.wake.assert_called_once_with(self.c.mac)
+        cache.refresh.assert_awaited_once_with(self.c)
+        self.c.tv.key.assert_called_once_with("off")
+        self.assertEqual(self.c.phase, "off")
+        self.assertEqual(cache.manual_status, "complete")
+        self.assertFalse(cache.manual_busy)
+
+    async def test_first_manual_epg_refresh_initializes_six_stations(self):
+        cache = self._manual_cache("off")
+        cache.watched = []
+        cache.days = 3
+        self.c.guide.stations = {
+            289: ("Radio", 1, "Radio", "Radio"),
+            111: ("Seven", 7, "TV", "TV"),
+            **{90+i: (str(i), i+1, "TV", "TV") for i in range(6)},
+        }
+        async def configure(ids, days, stations):
+            cache.watched = ids
+        cache.configure = AsyncMock(side_effect=configure)
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        await self.c._manual_epg_refresh(True)
+        cache.configure.assert_awaited_once_with(list(range(90,96)),3,self.c.guide.stations)
+        self.m.wake.assert_called_once()
+        cache.refresh.assert_awaited_once_with(self.c)
+        self.c.tv.key.assert_called_once_with("off")
+        self.assertEqual(self.c.phase, "off")
+
+    async def test_manual_epg_user_keep_on_prevents_standby(self):
+        cache = self._manual_cache("off")
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        async def keep(c):
+            c.keep_epg_tv_on()
+        cache.refresh.side_effect = keep
+        await self.c._manual_epg_refresh(True)
+        self.m.wake.assert_called_once()
+        self.c.tv.key.assert_not_called()
+        self.assertEqual(self.c.phase, "on")
+        self.assertEqual(cache.manual_status, "kept_on")
+
+    async def test_manual_epg_hdmi_or_changed_station_prevents_standby(self):
+        for status, stations in ((self.m.Status({}, 16, 0), [90]), (self.m.Status({}, 0, 0), [90,61])):
+            cache = self._manual_cache("off")
+            self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+            self.c.tv.status.return_value = status
+            self.m.get_station_id.side_effect = stations
+            await self.c._manual_epg_refresh(True)
+            self.c.tv.key.assert_not_called()
+            self.assertEqual(cache.manual_status, "error")
+
+    async def test_manual_epg_imminent_recording_prevents_standby(self):
+        cache = self._manual_cache("off")
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        self.m.time = Mock(return_value=1000)
+        self.m.get_timers.return_value = [Mock(start=1100,end=1500)]
+        await self.c._manual_epg_refresh(True)
+        self.c.tv.key.assert_not_called()
+        self.assertEqual(cache.manual_status, "error")
+
+    async def test_manual_epg_unknown_power_never_wakes(self):
+        cache = self._manual_cache("unknown")
+        await self.c._manual_epg_refresh(True)
+        self.m.wake.assert_not_called()
+        cache.refresh.assert_not_awaited()
+        self.assertEqual(cache.manual_status, "error")
+
+    async def test_timer_cache_read_only_if_reachable(self):
+        self.c.schedule_cache = Mock(next_timer_poll=0, replace_timers=AsyncMock())
+        self.m.read_timers = Mock(return_value={"timers":[{"timer_id":42}]})
+        self.c.phase = "off"
+        await self.c.refresh_cached_timers()
+        self.m.read_timers.assert_not_called()
+        self.c.phase = "on"
+        await self.c.refresh_cached_timers()
+        self.m.read_timers.assert_called_once_with(self.c.tv.host)
+        self.c.schedule_cache.replace_timers.assert_awaited_once_with([{"timer_id":42}])
+        await self.c.refresh_cached_timers()
+        self.m.read_timers.assert_called_once()
+        self.m.wake.assert_not_called()
+        self.c.tv.key.assert_not_called()
+
+    def _record_setup(self, phase):
+        cache = self._manual_cache(phase)
+        cache.manual_busy = False
+        self.c.guide.stations = {90: ("Erste", 1, "TV", "TV")}
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        self.m.time = Mock(return_value=1000)
+        self.m.get_epg_events = Mock(return_value=[Mock(event_id=7, start_utc=4000, end_utc=4300)])
+        self.m.create_recording_timer = Mock(return_value={"created": True, "timer": {"timer_id": 42}})
+        return ("1970-01-01T01:06:40+00:00", "1970-01-01T01:11:40+00:00")
+
+    async def test_record_wakes_verifies_and_restores(self):
+        start,end = self._record_setup("off")
+        result = await self.c.program_recording(90,start,5,True,7,end)
+        self.m.wake.assert_called_once_with(self.c.mac)
+        self.m.get_epg_events.assert_called_once_with(self.c.tv.host,90,4000,4300)
+        self.m.create_recording_timer.assert_called_once_with(self.c.tv.host,90,1,start,5)
+        self.c.tv.key.assert_called_once_with("off")
+        self.assertEqual(result["power_result"],"standby")
+
+    async def test_record_already_on_preserves_power(self):
+        start,end = self._record_setup("on")
+        result = await self.c.program_recording(90,start,5,True,7,end)
+        self.m.wake.assert_not_called()
+        self.c.tv.key.assert_not_called()
+        self.assertEqual(result["power_result"],"unchanged")
+
+    async def test_record_off_requires_permission(self):
+        start,end = self._record_setup("off")
+        with self.assertRaisesRegex(RuntimeError,"Standby"):
+            await self.c.program_recording(90,start,5,False,7,end)
+        self.m.wake.assert_not_called()
+        self.m.create_recording_timer.assert_not_called()
+
+    async def test_record_changed_epg_does_not_create(self):
+        start,end = self._record_setup("off")
+        self.m.get_epg_events.return_value = []
+        with self.assertRaisesRegex(RuntimeError,"Programmdaten haben sich geändert"):
+            await self.c.program_recording(90,start,5,True,7,end)
+        self.m.create_recording_timer.assert_not_called()
+        self.c.tv.key.assert_called_once_with("off")
+
+    async def test_record_imminent_recording_prevents_standby(self):
+        start,end = self._record_setup("off")
+        self.m.get_timers.return_value=[Mock(start=1100,end=1500)]
+        result=await self.c.program_recording(90,start,5,True,7,end)
+        self.c.tv.key.assert_not_called()
+        self.assertEqual(result["power_result"],"kept_on")
+
+    async def test_record_other_control_prevents_standby(self):
+        start,end = self._record_setup("off")
+        def changed(*args):
+            self.c._control_revision += 1
+            return {"created":True,"timer":{"timer_id":42}}
+        self.m.create_recording_timer.side_effect=changed
+        result=await self.c.program_recording(90,start,5,True,7,end)
+        self.c.tv.key.assert_not_called()
+        self.assertEqual(result["power_result"],"kept_on")
+
+    def _watch_setup(self, phase, active):
+        self.c.phase=phase
+        self.c.data=self.m.Status({},active,0) if phase=="on" else self.m.Status({},None,None)
+        self.c.guide.stations={90:("Das Erste",1,"TV","TV"),61:("ZDF",2,"TV","TV")}
+        self.c.async_refresh=AsyncMock()
+        self.m.tune_station=Mock()
+        self.m.get_station_id=Mock(return_value=90)
+        self.c.async_update_listeners=Mock()
+
+    async def test_watch_existing_tv(self):
+        self._watch_setup("on",0)
+        self.assertEqual(await self.c.watch_station(90,True),{"station_id":90,"station_name":"Das Erste"})
+        self.m.wake.assert_not_called()
+        self.c.tv.select.assert_not_called()
+        self.m.tune_station.assert_called_once_with(self.c.tv.host,90)
+        self.m.get_station_id.assert_called_once_with(self.c.tv.host)
+        self.assertEqual(self.c.programme.station_id,90)
+        self.c.async_update_listeners.assert_called_once()
+
+    async def test_watch_wake_then_source_then_tune(self):
+        self._watch_setup("off",None)
+        seen=[]
+        async def confirmed(predicate,revision,seconds):
+            if seconds==90:
+                self.m.wake.assert_called_once()
+                self.m.tune_station.assert_not_called()
+                self.c.transition("on")
+                self.c.data=self.m.Status({},16,0)
+                self.c.started=None
+            else:
+                self.c.tv.select.assert_called_once_with(0)
+                self.m.tune_station.assert_not_called()
+                self.c.data=self.m.Status({},0,0)
+            self.assertTrue(predicate())
+            seen.append(seconds)
+        self.c._wait_watch_status=AsyncMock(side_effect=confirmed)
+        result=await self.c.watch_station(90,True)
+        self.assertEqual(seen,[90,20])
+        self.assertEqual(result["station_id"],90)
+        self.m.tune_station.assert_called_once_with(self.c.tv.host,90)
+        self.c.tv.key.assert_not_called()
+
+    async def test_watch_off_without_permission_stays_off(self):
+        self._watch_setup("off",None)
+        with self.assertRaisesRegex(RuntimeError,"Standby"):
+            await self.c.watch_station(90,False)
+        self.m.wake.assert_not_called()
+        self.m.tune_station.assert_not_called()
+
+    async def test_watch_cancelled_by_other_control(self):
+        self._watch_setup("off",None)
+        async def new_control(*args):
+            self.c._control_revision+=1
+        self.c._wait_watch_status=AsyncMock(side_effect=new_control)
+        with self.assertRaisesRegex(RuntimeError,"abgebrochen"):
+            await self.c.watch_station(90,True)
+        self.m.tune_station.assert_not_called()
+        self.c.tv.key.assert_not_called()
+
+    async def test_watch_rejects_unknown_station(self):
+        self._watch_setup("on",0)
+        with self.assertRaisesRegex(RuntimeError,"Sender nicht"):
+            await self.c.watch_station(1234,True)
+        self.m.tune_station.assert_not_called()
+
     async def test_channel_digits(self):
         self.c.data = await self.tick(0)
         await self.c.select_channel("102")

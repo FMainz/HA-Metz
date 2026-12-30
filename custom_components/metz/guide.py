@@ -135,21 +135,93 @@ def read_epg(host, station_id=None, hours=None):
     return result
 
 
+def _timer_data(timer, now):
+    if now < timer.start:
+        state = "scheduled"
+    elif now < timer.end:
+        state = "in_window"
+    else:
+        state = "elapsed"
+    return dict(timer_id=timer.timer_id, event_id=timer.event_id,
+                channel_number=timer.program, title=timer.title, short=timer.short,
+                start=_utc(timer.start), end=_utc(timer.end), window_state=state)
+
+
 def read_timers(host):
     """Report the scheduled interval, never infer recorder activity."""
     timers = mecari.get_timers(host)
     now = time()
-    entries = []
-    for timer in timers:
-        if now < timer.start:
-            state = "scheduled"
-        elif now < timer.end:
-            state = "in_window"
-        else:
-            state = "elapsed"
-        entries.append(dict(
-            timer_id=timer.timer_id, event_id=timer.event_id,
-            channel_number=timer.program, title=timer.title, short=timer.short,
-            start=_utc(timer.start), end=_utc(timer.end), window_state=state,
-        ))
-    return {"count": len(entries), "timers": entries}
+    return {"count": len(timers), "timers": [_timer_data(timer, now) for timer in timers]}
+
+
+def _timer_start(value):
+    """Require an ISO timestamp with an explicit UTC offset."""
+    if not isinstance(value, str):
+        raise ValueError("Start must be an ISO timestamp with UTC offset")
+    try:
+        start = datetime.fromisoformat(value)
+        if start.tzinfo is None or start.microsecond:
+            raise ValueError
+        return int(start.timestamp())
+    except (ValueError, OverflowError, OSError) as exc:
+        raise ValueError("Start must be an ISO timestamp with UTC offset and whole seconds") from exc
+
+
+def create_recording_timer(host, station_id, channel_number, start, duration_minutes):
+    """Create one future timer, then re-read the TV's own timer list."""
+    start = _timer_start(start)
+    if not (type(station_id) is int and 1 <= station_id <= 65535
+            and type(duration_minutes) is int and 1 <= duration_minutes <= 65535
+            and time() < start <= 0xFFFFFFFF - duration_minutes * 60):
+        raise ValueError("A valid TV station, future start and positive duration are required")
+    end = start + duration_minutes * 60
+    before = mecari.get_timers(host)
+    # Avoid an exact duplicate when the first-list programme number is known.
+    if channel_number is not None:
+        match = next((t for t in before if t.program == channel_number
+                      and t.start == start and t.end == end), None)
+        if match:
+            return {"created": False, "timer": _timer_data(match, time()),
+                    "timers": [_timer_data(t, time()) for t in before]}
+    if start <= time():
+        raise ValueError("The start time has already passed")
+    try:
+        timer_id = mecari.create_timer(host, station_id, start, duration_minutes)
+    except _READ_ERRORS as exc:
+        raise MetzError(f"Timer creation not confirmed: {exc}. Read the timer list before retrying.") from exc
+    if any(t.timer_id == timer_id for t in before):
+        raise MetzError(f"Timer ID {timer_id} already existed; creation not confirmed. Read the timer list.")
+    try:
+        after = mecari.get_timers(host)
+    except _READ_ERRORS as exc:
+        raise MetzError(f"TV returned timer ID {timer_id}, but verification failed: {exc}. "
+                        "Read the timer list before retrying.") from exc
+    match = next((t for t in after if t.timer_id == timer_id), None)
+    if not match:
+        raise MetzError(f"Timer ID {timer_id} is not yet in the list. Read the timer list before retrying.")
+    return {"created": True, "timer": _timer_data(match, time()),
+            "timers": [_timer_data(t, time()) for t in after]}
+
+
+def delete_recording_timer(host, timer_id):
+    """Delete an explicitly identified future timer, never a running one."""
+    if not (type(timer_id) is int and 1 <= timer_id <= 0xFFFFFFFF):
+        raise ValueError("Invalid timer ID")
+    before = mecari.get_timers(host)
+    target = next((t for t in before if t.timer_id == timer_id), None)
+    if not target:
+        raise ValueError("Timer not found; read the current timer list")
+    if target.start <= time():
+        raise ValueError("Only future timers can be deleted by this action")
+    try:
+        mecari.delete_timer(host, timer_id)
+    except _READ_ERRORS as exc:
+        raise MetzError(f"Deletion not confirmed: {exc}. Read the timer list before retrying.") from exc
+    try:
+        after = mecari.get_timers(host)
+    except _READ_ERRORS as exc:
+        raise MetzError(f"TV acknowledged deletion of timer {timer_id}, but verification failed: {exc}. "
+                        "Read the timer list before retrying.") from exc
+    if any(t.timer_id == timer_id for t in after):
+        raise MetzError(f"Timer ID {timer_id} is still in the list. Read the timer list before retrying.")
+    return {"deleted": True, "timer_id": timer_id}

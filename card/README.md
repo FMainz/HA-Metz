@@ -36,3 +36,17 @@ Metz MGF6XX Public Network Control-API V1.1.10, Abschnitte 4.11, 4.14, 4.31 und 
 - `0x009B` löscht einen Timer anhand der Timer-ID. Die Wirkung bei laufenden Aufnahmen ist offen.
 - `0x00F5` liefert die Timerliste. Das Zeitfenster allein belegt keine laufende Aufnahme.
 - `0x00E4` wählt einen HDMI-Port. Beim Topas weckte das den Chromeplayer nicht auf. Die Sonderfunktionen 24–27 betreffen CEC-Menüs. Ein eigener CEC-Aufweckbefehl ist in der untersuchten Spezifikation nicht dokumentiert.
+
+## Metz Programmübersicht (Beta)
+
+Die EPG-Karte wird zusammen mit der Integration geladen. Mit
+`type: custom:metz-epg-card` kann sie auch per YAML hinzugefügt werden.
+Die lokale Vorschau mit simulierten Programmdaten:
+
+```bash
+xdg-open card/epg-vorschau.html
+```
+
+Die serverseitige Senderauswahl, Aktualisierung und Offline-Anzeige
+sind im [Handbuch](../HANDBUCH.md#metz-programmübersicht-epg-karte-beta)
+beschrieben. Die lokale Vorschau schaltet keinen TV ein.

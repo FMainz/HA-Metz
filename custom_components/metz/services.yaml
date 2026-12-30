@@ -60,3 +60,116 @@ get_timers:
     entity:
       integration: metz
       domain: media_player
+
+create_timer:
+  target:
+    entity:
+      integration: metz
+      domain: media_player
+  fields:
+    station_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    start:
+      required: true
+      example: "2027-01-01T20:15:00+01:00"
+      selector:
+        text: {}
+    duration_minutes:
+      required: true
+      example: 60
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+          unit_of_measurement: min
+    wake_if_off:
+      default: false
+      selector:
+        boolean: {}
+    expected_event_id:
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+    expected_end:
+      selector:
+        text: {}
+
+delete_timer:
+  target:
+    entity:
+      integration: metz
+      domain: media_player
+  fields:
+    timer_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 4294967295
+          mode: box
+
+get_epg_cache:
+  target:
+    entity:
+      integration: metz
+      domain: media_player
+configure_epg_cache:
+  target:
+    entity:
+      integration: metz
+      domain: media_player
+  fields:
+    station_ids:
+      required: true
+      example: [90, 61]
+      selector:
+        object: {}
+    days:
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 7
+          mode: box
+
+refresh_epg_cache:
+  target:
+    entity:
+      integration: metz
+      domain: media_player
+  fields:
+    wake_if_off:
+      default: false
+      selector:
+        boolean: {}
+keep_epg_tv_on:
+  target:
+    entity:
+      integration: metz
+      domain: media_player
+
+watch_station:
+  target:
+    entity:
+      integration: metz
+      domain: media_player
+  fields:
+    station_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    wake_if_off:
+      default: false
+      selector:
+        boolean: {}

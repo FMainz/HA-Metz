@@ -59,7 +59,7 @@ class Client:
     def __init__(self, host):
         self.host = str(IPv4Address(host))
 
-    def call(self, action, **args):
+    def call(self, action, *, on_response=None, **args):
         params = "".join(f"<{key}>{int(value)}</{key}>" for key, value in args.items())
         data = (
             '<?xml version="1.0" encoding="utf-8"?>'
@@ -77,7 +77,10 @@ class Client:
             response = conn.getresponse()
             if response.status != 200:
                 raise MetzError(f"HTTP {response.status}")
-            root = ET.fromstring(response.read(262144))
+            body = response.read(262144)
+            if on_response is not None:
+                on_response(body)  # Optional diagnostic: original SOAP body before parsing.
+            root = ET.fromstring(body)
             result = root.find(f".//{{{SERVICE}}}{action}Response")
             if result is None:
                 raise MetzError(f"Missing {action}Response")
@@ -87,8 +90,8 @@ class Client:
         finally:
             conn.close()
 
-    def status(self):
-        return parse_status(self.call("GetDeviceList"))
+    def status(self, *, on_response=None):
+        return parse_status(self.call("GetDeviceList", on_response=on_response))
 
     def key(self, name):
         self.call("SendKeyCode", KeyCode=KEYS[name], DestinationDevice=0, ButtonHold=0)

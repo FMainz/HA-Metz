@@ -32,6 +32,23 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(self.tv.status(), client.Status({0:"TV",16:"HDMI & PC"},16,2))
         self.conn.close.assert_called_once()
 
+    def test_raw_status_response(self):
+        self.reply("GetDeviceList", "<DeviceList>0;TV</DeviceList>"
+                   "<ActiveDevice>0</ActiveDevice><PowerState>0</PowerState>"
+                   "<UnknownField>example</UnknownField>")
+        bodies = []
+        self.assertEqual(self.tv.status(on_response=bodies.append),
+                         client.Status({0: "TV"}, 0, 0))
+        self.assertEqual(bodies, [self.response.read.return_value])
+        self.conn.request.assert_called_once()
+
+    def test_raw_status_before_parse_error(self):
+        self.response.read.return_value = b"<invalid"
+        bodies = []
+        with self.assertRaises(client.MetzError):
+            self.tv.status(on_response=bodies.append)
+        self.assertEqual(bodies, [b"<invalid"])
+
     def test_topas_65ty91_on(self):
         self.reply("GetDeviceList",
                    "<DeviceList>0x00;Metz-TV;0x10;HDMI 1 (Chromeplayer);"

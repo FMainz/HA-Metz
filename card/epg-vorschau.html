@@ -1,0 +1,197 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metz EPG – Offline-Vorschau</title><style>body{font-family:system-ui;background:#eef2f4;padding:20px;max-width:1100px;margin:auto}button.demo{margin:8px 0;padding:8px}metz-epg-card{display:block}#result{color:#176630}</style></head>
+<body><h1>Metz EPG – Vorschau</h1><p>Simulierte Programmdaten, kein echter Fernseher.</p><button class="demo" id="toggle">TV ein/aus (Simulation)</button><p id="result"></p>
+<script src="../custom_components/metz/frontend/metz-epg-card.js"></script>
+<metz-epg-card></metz-epg-card>
+<script>
+const card=document.querySelector('metz-epg-card'), uid='media_player.demo', calls=[];
+const iso=t=>new Date(t).toISOString();
+const base=metzEpgStart();
+const names=['Das Erste HD','ZDF HD','arte HD','3sat HD','MDR HD','NDR HD'];
+const catalog=names.map((name,i)=>({station_id:90+i,channel_number:i+1,station_name:name}));
+const titles=[['Nachrichten','Abendmagazin','Dokumentation'],['Heute','Reportage','Kriminalfilm'],['Kulturzeit','Natur und Umwelt','Kinoabend'],['Wissenschaft','Konzertübersicht','Gespräch'],['Regionaljournal','Reiseziele','Magazin'],['Wetter','Natur','Abendprogramm']];
+const allRows=catalog.map((s,i)=>({...s,status:'ok',stale:false,available_until:iso(base+3*3600000),sampled_at:iso(Date.now()),events:titles[i].map((title,j)=>({event_id:i*10+j,
+  title,short:'Programmbeispiel',long:'Diese Beschreibung dient nur der Offline-Vorschau.',start:iso(base+(j*60)*60000),end:iso(base+(j+1)*3600000)}))}));
+let phase='on', playingStation=90, selection=catalog.map(s=>s.station_id), days=3, timers=[];
+function data(){return {station_ids:selection,days,catalog,stations:allRows.filter(s=>selection.includes(s.station_id)),timers:[...timers],refreshing:false,storage_error:false};}
+function update(){card.hass={entities:{[uid]:{entity_id:uid,platform:'metz'}},
+ states:{[uid]:{attributes:{power_phase:phase,friendly_name:'Metz Demo',station_id:phase==='on'?playingStation:undefined}}},
+ callWS:async req=>{
+  calls.push(req);
+  if(req.service==='configure_epg_cache'){selection=req.service_data.station_ids;days=req.service_data.days;}
+  if(req.service==='refresh_epg_cache'&&!selection.length)selection=catalog.slice(0,6).map(s=>s.station_id);
+  if(req.service==='watch_station'){playingStation=req.service_data.station_id;phase='on';update();}
+  let timer;
+  if(req.service==='create_timer'){
+    const d=req.service_data, channel=catalog.find(s=>s.station_id===d.station_id);
+    timer={timer_id:42+timers.length,title:'Test',channel_number:channel.channel_number,event_id:d.expected_event_id,start:d.start,end:d.expected_end};
+    timers.push(timer);
+  }
+  const value=req.service==='create_timer'?{created:true,timer,timers:[...timers]}:req.service==='watch_station'?{station_id:req.service_data.station_id,station_name:'Demo'}:data();
+  return {response:{[uid]:value}};
+ }};
+}
+card.setConfig({entity:uid,title:'Metz Programmübersicht'});
+update();
+document.querySelector('#toggle').onclick=()=>{phase=phase==='on'?'off':'on';update();};
+if(location.hash==='#test'){
+  window.confirm=()=>true;
+  (async()=>{
+    const check=(v,name)=>{if(!v)throw Error(name)};
+    const delay=()=>new Promise(r=>setTimeout(r,30));
+    const find=key=>card.shadowRoot.querySelector('[data-act="'+key+'"]');
+    await delay();
+    check(card.shadowRoot.querySelectorAll('.event').length===18,'Programme');
+    check(card.shadowRoot.querySelectorAll('.now-line').length===7,'Jetzt-Linie über alle Sender');
+    phase='unknown';update();
+    check(find('refresh').disabled&&card.shadowRoot.querySelector('.status').textContent.includes('TV-Zustand wird ermittelt'),'Startphase');
+    card.data={...card.data,manual_status:'error',manual_message:'TV is off; waking was not requested'};
+    card.render();
+    check(card.shadowRoot.querySelector('.status').textContent.includes('Der Fernseher ist im Standby.'),'Deutsche Fehlermeldung');
+    card.data={...card.data,manual_status:null,manual_message:null};
+    phase='on';update();
+    card.shadowRoot.querySelector('[data-event="0:1"]').click();
+    check(card.shadowRoot.querySelector('.details h3').textContent==='Abendmagazin','Details');
+    let panel=card.shadowRoot.querySelector('.details');
+    check(panel.previousElementSibling.dataset.stationId==='90','Details direkt unter Sender');
+    check(panel.nextElementSibling.dataset.stationId==='91','Weitere Sender danach');
+    card.shadowRoot.querySelector('[data-event="2:1"]').click();
+    panel=card.shadowRoot.querySelector('.details');
+    check(panel.previousElementSibling.dataset.stationId==='92'&&card.shadowRoot.querySelectorAll('.details').length===1,'Details wechseln');
+    card.shadowRoot.querySelector('[data-event="0:1"]').click();
+    check(!find('record').disabled,'Aufnehmen aktiv');
+    find('record').click();
+    await delay();
+    check(calls.some(c=>c.service==='create_timer'&&c.service_data.station_id===90&&c.service_data.duration_minutes===60),'Timer-Aktion');
+    phase='off';update();
+    check(find('record').disabled&&find('record').textContent.includes('Aufnahme programmiert'),'Bestätigter Timer auch im Standby gesperrt');
+    check(card.shadowRoot.querySelector('[data-event="0:1"] .timer-mark'),'Aufnahmemarkierung in Übersicht');
+    await card.load();
+    check(find('record').disabled,'Timer bleibt nach Cache-Aktualisierung gesperrt');
+    card.shadowRoot.querySelector('[data-event="1:1"]').click();
+    check(!find('record').disabled,'Andere zukünftige Aufnahme im Standby erlaubt');
+    find('record').click();
+    await delay();
+    check(calls.some(c=>c.service==='create_timer'&&c.service_data.wake_if_off===true&&c.service_data.expected_event_id===11),'Aufnahme bei Standby mit EPG-Prüfung');
+    check(card.shadowRoot.querySelector('.standby-hint')?.textContent==='(Danach automatisch zurück in Standby)','Standby-Hinweis sichtbar');
+    let confirmations=0;
+    window.confirm=()=>{confirmations++;return true;};
+    find('refresh').click();
+    await delay();
+    check(confirmations===1&&calls.some(c=>c.service==='refresh_epg_cache'&&c.service_data.wake_if_off===true),'Explizites Wecken');
+    phase='on';update();
+    check(find('record').disabled,'Zweiter Timer bestätigt');
+    timers=timers.filter(t=>t.channel_number!==2);
+    await card.load();
+    check(!find('record').disabled,'Extern gelöschter Timer wieder auswählbar');
+    check(!card.shadowRoot.querySelector('.standby-hint'),'Kein Hinweis wenn TV erreichbar');
+    find('refresh').click();
+    await delay();
+    check(confirmations===1&&calls.some(c=>c.service==='refresh_epg_cache'&&c.service_data.wake_if_off===false),'Laufenden TV nicht wecken');
+    phase='off';update();
+    check(card.shadowRoot.querySelectorAll('.event').length===18,'Offline-Programme bleiben sichtbar');
+    find('settings').click();
+    const box=card.shadowRoot.querySelector('[data-station="95"]');
+    box.click();
+    find('configure').click();
+    await delay();
+    check(calls.some(c=>c.service==='configure_epg_cache'&&c.service_data.station_ids.length===5),'Senderwahl');
+    check(card.shadowRoot.querySelectorAll('.event').length===15,'Neuer Umfang');
+    check(find('prev').disabled&&find('prevday').disabled,'Rückwärtsgrenze bei Jetzt');
+    find('prevday').click();
+    check(card.windowStart===base,'Vergangenheit gesperrt');
+    find('next').click();
+    check(card.windowStart===base+150*60000&&card.shadowRoot.querySelectorAll('.event').length===5,'30 Minuten Überlappung');
+    check(!card.shadowRoot.querySelector('.now-line'),'Keine Jetzt-Linie in der Zukunft');
+    check(!find('prev').disabled&&!find('prevday').disabled,'Rückwärtsnavigation aktiv');
+    find('prev').click();
+    check(card.windowStart===base&&find('prev').disabled,'Schritt zurück');
+    find('next').click();
+    find('prevday').click();
+    check(card.windowStart===base&&find('prevday').disabled,'Tagesrücksprung begrenzt');
+    find('nextday').click();
+    check(card.windowStart===base+86400000,'Tagesnavigation');
+    find('prevday').click();
+    check(card.windowStart===base,'Tag zurück');
+    card.windowStart=base-1800000;card.render();
+    check(card.windowStart===base&&find('prev').disabled,'Automatische Zeitgrenze');
+    find('next').click();
+    find('now').click();
+    check(card.shadowRoot.querySelectorAll('.event').length===15&&find('prev').disabled,'Jetzt');
+    selection=[];
+    await card.load();
+    check(!find('refresh').disabled&&card.shadowRoot.querySelectorAll('.event').length===0,'Erstaktualisierung ohne Sender');
+    find('refresh').click();
+    await delay();
+    check(card.shadowRoot.querySelectorAll('.event').length===18,'Erste sechs Sender geladen');
+    check(card.shadowRoot.querySelectorAll('.watch').length===6,'Play nur bei laufender Sendung');
+    card.shadowRoot.querySelector('[data-watch="0:0"]').click();
+    await delay();
+    check(calls.some(c=>c.service==='watch_station'&&c.service_data.station_id===90&&c.service_data.wake_if_off===true),'Play weckt bei Standby');
+    check(card.shadowRoot.querySelector('[data-event="0:0"]').classList.contains('playing'),'Laufendes Programm markiert');
+    check(!card.shadowRoot.querySelector('[data-watch="0:0"]')&&find('watch-detail').disabled&&find('watch-detail').textContent==='Läuft bereits','Kein Play beim laufenden Programm');
+    card.shadowRoot.querySelector('[data-watch="1:0"]').click();
+    await delay();
+    check(calls.some(c=>c.service==='watch_station'&&c.service_data.station_id===91&&c.service_data.wake_if_off===false),'Play bei laufendem TV');
+    check(card.shadowRoot.querySelector('[data-event="1:0"]').classList.contains('playing')&&!card.shadowRoot.querySelector('[data-event="0:0"]').classList.contains('playing'),'Markierung folgt Sender');
+    playingStation=92;update();
+    check(card.shadowRoot.querySelector('[data-event="2:0"]').classList.contains('playing'),'Markierung folgt externer Bedienung');
+    // Reproduce the cable/RTL issue: only 8 and 5 minutes visible from
+    // the event at the left boundary. Freeze the clock for this fixture.
+    const realNow=Date.now;
+    try {
+      Date.now=()=>base+19*60000;
+      const rows=card.data.stations.map((station,si)=>{
+        if(si!==3&&si!==5)return station;
+        const start=iso(base+18*60000);
+        const cutoff=iso(base+(si===3?26:23)*60000);
+        const past={...station.events[0],start:iso(base-3600000),end:start};
+        const current={...station.events[1],start,end:cutoff};
+        const next={...station.events[2],start:cutoff};
+        return {...station,events:[past,current,next]};
+      });
+      card.data={...card.data,stations:rows};
+      card.windowStart=base;
+      card.render();
+      const marks=[...card.shadowRoot.querySelectorAll('.now-line')];
+      check(marks.length===7&&marks.every(m=>Math.abs(parseFloat(m.style.left)-19/180*100)<0.001),'Jetzt-Linie stimmt mit Uhrzeit überein');
+      check(marks.every(m=>Math.abs(m.getBoundingClientRect().x-marks[0].getBoundingClientRect().x)<0.5),'Jetzt-Linie vertikal ausgerichtet');
+      for(const row of [3,5]){
+        const past=card.shadowRoot.querySelector('[data-event="'+row+':0"]');
+        check(past.classList.contains('past')&&!past.classList.contains('current'),'Vergangenes Programm grau');
+        past.click();
+        check(!find('watch-detail')&&find('record').disabled,'Vergangene Sendung nur Details');
+        const first=card.shadowRoot.querySelector('[data-event="'+row+':1"]');
+        const next=card.shadowRoot.querySelector('[data-event="'+row+':2"]');
+        check(first.classList.contains('compact')&&first.classList.contains('narrow'),'Schmale Sendung erkannt');
+        check(!card.shadowRoot.querySelector('[data-watch="'+row+':1"]'),'Play überdeckt kurze Sendung nicht');
+        check(first.getBoundingClientRect().right<=next.getBoundingClientRect().left+0.1,'Keine Überlappung');
+        check(first.title.includes(rows[row].events[1].title),'Vollständiger Titel im Tooltip');
+        first.click();
+        check(card.shadowRoot.querySelector('.details h3').textContent===rows[row].events[1].title&&!find('watch-detail').disabled,'Details und Play verfügbar');
+      }
+    } finally {Date.now=realNow;}
+    // Larger station catalogue: initial six remain a suggestion only.
+    for(let i=6;i<20;i++){
+      const extra={station_id:90+i,channel_number:i+1,station_name:'Demo '+(i+1)};
+      catalog.push(extra);
+      allRows.push({...allRows[0],...extra});
+    }
+    await card.load();
+    check(find('settings').textContent.includes('▾'),'Auswahl aufklappen erkennbar');
+    find('settings').click();
+    check(find('settings').textContent.includes('▴')&&find('settings').getAttribute('aria-expanded')==='true','Auswahl einklappen erkennbar');
+    const firstN=card.shadowRoot.querySelector('#preset-stations');
+    firstN.value=15;find('select-first').click();
+    check(card.draft.length===15&&card.draft[14]===104,'Erste 15 Sender auswählen');
+    card.shadowRoot.querySelector('[data-station="104"]').click();
+    check(card.draft.length===14&&card.shadowRoot.querySelector('#selection-count').textContent==='14 ausgewählt','Individuelle Auswahl über zwölf');
+    find('configure').click();
+    await delay();
+    check(selection.length===14&&card.shadowRoot.querySelectorAll('.row[data-station-id]').length===14,'14 Sender angezeigt');
+    card.data={...card.data,refreshing:true,refresh_done:9,refresh_total:14};card.render();
+    check(card.shadowRoot.querySelector('.status').textContent.includes('9/14 Sender'),'Fortschrittsanzeige');
+    document.querySelector('#result').textContent='OK: Zeitachse, Details, Aufnahme, Offline-Anzeige, Senderwahl, schmale Kacheln, Jetzt-Linie, Rückblick, 14 Sender und Fortschritt';
+  })().catch(e=>{document.querySelector('#result').textContent='FEHLER: '+e.message;console.error(e);});
+}
+</script></body></html>

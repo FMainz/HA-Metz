@@ -289,6 +289,92 @@
     "get_timers": {
       "name": "Aufnahmetimer auslesen",
       "description": "Liest die Timerliste, ohne ein Menü zu öffnen. Das Zeitfenster bestätigt keine laufende Aufnahme."
+    },
+    "create_timer": {
+      "name": "Aufnahmetimer anlegen",
+      "description": "Programmiert einen zukünftigen Aufnahmetimer, weckt den TV nur bei Zustimmung und prüft die Timerliste.",
+      "fields": {
+        "wake_if_off": {
+          "name": "TV bei Bedarf einschalten",
+          "description": "Weckt den TV zur Programmierung und stellt wenn sicher Standby wieder her."
+        },
+        "expected_event_id": {
+          "name": "EPG-Sendungs-ID",
+          "description": "Optional: Programm vor der Aufnahme am TV überprüfen."
+        },
+        "expected_end": {
+          "name": "EPG-Ende",
+          "description": "Optional: exaktes Ende der Sendung als ISO-Zeit mit UTC-Offset."
+        },
+        "station_id": {
+          "name": "Sender-ID",
+          "description": "Interne ID eines TV-Senders aus der Senderliste."
+        },
+        "start": {
+          "name": "Beginn",
+          "description": "Zukünftiges ISO-Datum mit UTC-Offset (z. B. 2027-01-01T20:15:00+01:00)."
+        },
+        "duration_minutes": {
+          "name": "Dauer in Minuten",
+          "description": "Aufnahmedauer in ganzen Minuten."
+        }
+      }
+    },
+    "delete_timer": {
+      "name": "Aufnahmetimer löschen",
+      "description": "Löscht einen ausgewählten zukünftigen Timer anhand seiner ID und prüft die Timerliste.",
+      "fields": {
+        "timer_id": {
+          "name": "Timer-ID",
+          "description": "ID aus Aufnahmetimer auslesen. Bereits begonnene Timer sind gesperrt."
+        }
+      }
+    },
+    "get_epg_cache": {
+      "name": "Gespeichertes EPG auslesen",
+      "description": "Liest die zwischengespeicherten Programmdaten auch bei ausgeschaltetem Fernseher."
+    },
+    "configure_epg_cache": {
+      "name": "EPG-Speicher konfigurieren",
+      "description": "Speichert die Senderauswahl je TV und fordert eine Aktualisierung an, sobald der TV eingeschaltet ist.",
+      "fields": {
+        "station_ids": {
+          "name": "Sender-IDs",
+          "description": "Liste der gewünschten TV-Sender-IDs."
+        },
+        "days": {
+          "name": "Vorschau in Tagen",
+          "description": "Gewünschtes Zeitfenster; tatsächlich verfügbare Daten hängen vom TV ab."
+        }
+      }
+    },
+    "refresh_epg_cache": {
+      "name": "EPG manuell aktualisieren",
+      "description": "Prüft den TV-Zustand und lädt die gespeicherte Senderauswahl; bei ausdrücklicher Freigabe den ausgeschalteten TV vorübergehend wecken.",
+      "fields": {
+        "wake_if_off": {
+          "name": "TV bei Bedarf einschalten und danach in Standby",
+          "description": "Nur wenn der TV zuvor ausgeschaltet war. Bei unklarem Zustand, HDMI/CEC oder Benutzereingriff bleibt er gegebenenfalls an."
+        }
+      }
+    },
+    "keep_epg_tv_on": {
+      "name": "TV nach EPG-Aktualisierung anlassen",
+      "description": "Verhindert das automatische Ausschalten nach einer vorübergehenden EPG-Aktualisierung."
+    },
+    "watch_station": {
+      "name": "TV-Sender ansehen",
+      "description": "Wählt den TV-Eingang und die Sender-ID und prüft das Ergebnis. Optional zuvor den Fernseher einschalten; er bleibt eingeschaltet.",
+      "fields": {
+        "station_id": {
+          "name": "Sender-ID",
+          "description": "Interne Sender-ID aus der TV-Senderliste."
+        },
+        "wake_if_off": {
+          "name": "TV bei Bedarf einschalten",
+          "description": "Wartet auf eine bestätigte Statusantwort und TV-Quelle, bevor der Sender gewählt wird."
+        }
+      }
     }
   },
   "exceptions": {
@@ -303,6 +389,9 @@
     },
     "no_stations": {
       "message": "Keine passende Senderliste. Lade die Seite neu oder verwende die Sender-ID."
+    },
+    "timer_station": {
+      "message": "Sender-ID muss einem TV-Sender in der eingelesenen Senderliste entsprechen."
     }
   }
 }
