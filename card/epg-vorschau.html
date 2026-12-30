@@ -206,12 +206,19 @@ if(location.hash==='#test'){
     dashboardRoot.innerHTML='<div style="height:380px;overflow:auto"><slot></slot></div>';
     const viewport=dashboardRoot.firstElementChild;
     const lowerTile=card.shadowRoot.querySelector('[data-event="10:1"]');
-    lowerTile.click();
-    const recordButton=find('record');
+    const liveCard=card.shadowRoot.querySelector('ha-card'), liveGrid=card.shadowRoot.querySelector('.grid');
     viewport.scrollTop=720;
-    recordButton.focus({preventScroll:true});
+    lowerTile.focus({preventScroll:true});
     const top=viewport.scrollTop;
     check(top>0,'Dashboard ist nach unten gescrollt');
+    lowerTile.click();
+    await delay();
+    check(viewport.scrollTop===top&&card.shadowRoot.querySelector('ha-card')===liveCard&&
+      card.shadowRoot.querySelector('.grid')===liveGrid&&card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile&&
+      card.shadowRoot.activeElement===lowerTile&&card.selected?.station.station_id===100,
+      'Klick auf unteren Titel erhält Scrollposition, Kartenstruktur und Fokus '+JSON.stringify([viewport.scrollTop,top,card.shadowRoot.querySelector('ha-card')===liveCard,card.shadowRoot.querySelector('.grid')===liveGrid,card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile,card.shadowRoot.activeElement===lowerTile,card.selected?.station.station_id]));
+    const recordButton=find('record');
+    recordButton.focus({preventScroll:true});
     await card.load();
     check(viewport.scrollTop===top&&find('record')===recordButton&&card.shadowRoot.activeElement===recordButton,
       'Unveränderte Cache-Aktualisierung erhält Scrollposition, Auswahl und Fokus');
@@ -227,6 +234,8 @@ if(location.hash==='#test'){
     await delay();
     check(viewport.scrollTop===top,'Dialog-Abbruch erhält Scrollposition');
     find('close').click();
+    await delay();
+    check(viewport.scrollTop===top&&card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile,'Schließen der Details erhält Position und Senderkachel '+JSON.stringify([viewport.scrollTop,top,card.shadowRoot.querySelector('[data-event="10:1"]')===lowerTile]));
     await card.load();
     card.data={...card.data,refreshing:true,refresh_done:9,refresh_total:14};card.render();
     check(card.shadowRoot.querySelector('.status').textContent.includes('9/14 Sender'),'Fortschrittsanzeige');

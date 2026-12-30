@@ -349,6 +349,48 @@ class MetzEpgCard extends HTMLElement {
     } catch(e) { if(generation===this.generation){this.message='';this.actionError=metzEpgProblem(e);} }
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
+  patchChildren(parent, source) {
+    // Keep the live card, grid, sender rows and buttons mounted. Replacing
+    // innerHTML tears down the focused tile and the dashboard's scroll anchor.
+    const key=node=>{
+      if(node.nodeType!==1)return '#'+node.nodeType;
+      for(const attr of ['id','data-station-id','data-details-station','data-event','data-watch','data-act','data-station'])
+        if(node.hasAttribute(attr))return node.localName+':'+attr+':'+node.getAttribute(attr);
+      return node.localName+':'+(node.localName==='dialog'?'':node.getAttribute('class')||'');
+    };
+    const old=new Map();
+    for(const node of parent.childNodes){
+      const k=key(node);if(!old.has(k))old.set(k,[]);old.get(k).push(node);
+    }
+    const next=[...source.childNodes].map(template=>({template,node:old.get(key(template))?.shift()}));
+    // Remove obsolete details before placing rows, so closing or moving a
+    // detail section doesn't move every surviving row (and its focus).
+    for(const nodes of old.values())for(const node of nodes)node.remove();
+    let cursor=parent.firstChild;
+    for(const {template,node} of next){
+      const current=node||template.cloneNode(true);
+      if(current!==cursor)parent.insertBefore(current,cursor);
+      if(node&&!node.isEqualNode(template)){
+        if(node.nodeType!==1){node.nodeValue=template.nodeValue;}
+        else{
+          const dialog=node.localName==='dialog';
+          for(const attr of [...node.attributes]){
+            // Native and inline dialog state is managed separately below.
+            if((dialog&&['open','class','role'].includes(attr.name))||attr.name==='inert')continue;
+            if(!template.hasAttribute(attr.name))node.removeAttribute(attr.name);
+          }
+          for(const attr of template.attributes)
+            if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);
+          this.patchChildren(node,template);
+          if(node.localName==='input'){
+            if(node.type==='checkbox')node.checked=template.checked;
+            else if(this.shadowRoot.activeElement!==node&&node.value!==template.value)node.value=template.value;
+          }else if(node.localName==='select'&&node.value!==template.value)node.value=template.value;
+        }
+      }
+      cursor=current.nextSibling;
+    }
+  }
   dashboardScrollPositions() {
     // HA dashboards can scroll in an ancestor inside a different shadow root,
     // not in the window or the EPG grid itself. Keep every scrollable ancestor.
@@ -373,7 +415,7 @@ class MetzEpgCard extends HTMLElement {
     const canGoBack=this.windowStart>earliest;
     const data=this.data, end=this.windowStart+METZ_EPG_WINDOW;
     const showNow=now>=this.windowStart&&now<end;
-    const nowPosition=(now-this.windowStart)/METZ_EPG_WINDOW*100;
+    const nowPosition=(Math.floor(now/60000)*60000-this.windowStart)/METZ_EPG_WINDOW*100;
     const marker=showNow?`<span class="now-line" style="left:${nowPosition}%" aria-hidden="true"></span>`:'';
     const rows=metzEpgRows(data?.stations), catalog=metzEpgStationOrder(data?.catalog);
     const storage=data?.storage_error ? ' · Speicherfehler: Daten ggf. nur vorübergehend verfügbar' : '';
@@ -389,7 +431,8 @@ class MetzEpgCard extends HTMLElement {
     }
     const confirmation=this.confirmation;
     const oldDialog=this.shadowRoot.querySelector('dialog');
-    const oldDialogFocus=this.shadowRoot.activeElement?.dataset?.act;
+    const oldFocus=this.shadowRoot.activeElement;
+    const oldDialogFocus=oldFocus?.dataset?.act;
     const sel=this.selected;
     const event=sel?.event;
     const actionFeedback=`<output role="status">${metzEpgEsc(this.message)}</output>
@@ -397,7 +440,8 @@ class MetzEpgCard extends HTMLElement {
     const scroll=this.shadowRoot.querySelector('.scroll')?.scrollLeft || 0;
     const stationScroll=this.shadowRoot.querySelector('.stations')?.scrollTop || 0;
     const html=`<style>
-      :host{display:block;color:var(--primary-text-color,#182831);font:500 14px/1.35 system-ui}
+      /* Firefox/Chromium must not choose a changing programme or detail as the dashboard scroll anchor. */
+      :host{display:block;overflow-anchor:none;color:var(--primary-text-color,#182831);font:500 14px/1.35 system-ui}
       ha-card{display:block;padding:16px;background:var(--card-background-color,#fff);border-radius:16px}
       header{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
       .settings-icon{font-size:1.2em;line-height:1;vertical-align:-.05em}
@@ -511,12 +555,16 @@ class MetzEpgCard extends HTMLElement {
     const changed=this._renderedHTML!==html;
     const dashboardScroll=changed?this.dashboardScrollPositions():[];
     if(changed){
-      this.shadowRoot.innerHTML=html;
+      const template=this.ownerDocument.createElement('template');
+      template.innerHTML=html;
+      this.patchChildren(this.shadowRoot,template.content);
       this._renderedHTML=html;
     }
     const dialog=this.shadowRoot.querySelector('dialog');
     let openingInlineDialog=false;
-    if(changed&&dialog){
+    if(!dialog&&oldDialog?.classList.contains('inline-confirm'))
+      for(const child of this.shadowRoot.querySelector('ha-card').children)child.removeAttribute('inert');
+    if(dialog&&dialog!==oldDialog){
       dialog.addEventListener('cancel',e=>{e.preventDefault();this.finishConfirmation(false);});
       try {
         dialog.showModal();
@@ -537,6 +585,10 @@ class MetzEpgCard extends HTMLElement {
       }
       if(oldDialogFocus==='accept-confirm'&&!this.busy)dialog.querySelector('[data-act="accept-confirm"]').focus({preventScroll:true});
     }
+    if(dialog?.classList.contains('inline-confirm'))
+      for(const sibling of dialog.parentElement.children)if(sibling!==dialog)sibling.setAttribute('inert','');
+    if(changed&&!dialog&&oldFocus?.isConnected&&this.shadowRoot.activeElement!==oldFocus)
+      oldFocus.focus({preventScroll:true});
     const scroller=this.shadowRoot.querySelector('.scroll'); if(scroller)scroller.scrollLeft=scroll;
     const stationScroller=this.shadowRoot.querySelector('.stations'); if(stationScroller)stationScroller.scrollTop=stationScroll;
     // Flush layout before restoring scroll offsets. Explicit instant scrolling
