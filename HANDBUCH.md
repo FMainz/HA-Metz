@@ -125,11 +125,11 @@ Kopiere den vollständigen Ordner `custom_components/metz` einschließlich aller
 
 Verwende möglichst eine feste IPv4-Adresse oder eine DHCP-Reservierung.
 
-### IP- oder MAC-Adresse ändern (Entwicklungsstand nach v0.3.0-beta.1)
+### IP- oder MAC-Adresse ändern (ab v0.3.0-beta.2)
 
 Wenn sich die Adresse desselben Fernsehers ändert, kannst du in **Einstellungen → Geräte & Dienste → Metz Classic** das Menü des vorhandenen Konfigurationseintrags öffnen und **Neu konfigurieren** wählen. Schalte den Fernseher ein und gib die neue IPv4-Adresse ein; die MAC-Adresse lässt sich ebenfalls ändern oder entfernen. Nach erfolgreicher Verbindungsprüfung wird der vorhandene Eintrag neu geladen, ohne seine Geräte- und Entitätskennungen zu ändern. Automatisierungen, Dashboard-Verknüpfungen und individuelle Entitätsnamen bleiben erhalten.
 
-Die Funktion ist für denselben Fernseher gedacht, nicht zum Austausch gegen ein anderes Gerät. Die lokale Metz-Schnittstelle benötigt keine Zugangsdaten, daher gibt es keinen erneuten Anmeldevorgang (Reauthentifizierung). Erstelle vor einem Wechsel auf eine ältere HA-Metz-Version eine Sicherung: Frühere Versionen verwenden die aktuelle IP wieder als Entitätskennung und können nach einer Adressänderung neue Entitäten anlegen.
+Die Funktion ist für denselben Fernseher gedacht, nicht zum Austausch gegen ein anderes Gerät. Die Rekonfiguration ist automatisiert getestet; ein Praxistest mit geänderter Adresse steht noch aus. Die lokale Metz-Schnittstelle benötigt keine Zugangsdaten, daher gibt es keinen erneuten Anmeldevorgang (Reauthentifizierung). Erstelle vor einem Wechsel auf eine ältere HA-Metz-Version eine Sicherung: Frühere Versionen verwenden die aktuelle IP wieder als Entitätskennung und können nach einer Adressänderung neue Entitäten anlegen.
 
 ## Direkte Bedienung
 
@@ -215,6 +215,8 @@ in diesem Zustand. Ein 72-Stunden-Abruf für Das Erste HD lieferte 78
 Sendungen und rund 71 Stunden tatsächliche Vorschau, bis 01.01.2027
 19:00 Uhr (Ortszeit). Keine Power- oder Senderbefehle waren erforderlich.
 Die verfügbare Reichweite ist geräte- und senderabhängig.
+
+Bestätigungen für Aufnahmen oder das Einschalten aus Standby erscheinen ab Beta.2 direkt in der EPG-Karte. Mit **Abbrechen** wird kein TV-Befehl ausgelöst. Ändert sich der TV-Zustand oder die ausgewählte Sendung während der Bestätigung, muss die Aktion erneut ausgewählt werden.
 
 **Aktualisieren** prüft vorher den TV-Zustand erneut. War der TV bereits
 erreichbar (auch während seiner eigenen EPG-Aktualisierung), bleibt sein
