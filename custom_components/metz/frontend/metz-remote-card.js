@@ -92,10 +92,10 @@ ${row('rewind play pause stop forward record')}
 
 // Match only entities registered by Metz on the same HA device.
 function televisions(hass) {
-  const entries = Object.values(hass.entities || {}).filter(e => e.platform === 'metz' && e.device_id);
+  const entries = Object.values(hass?.entities || {}).filter(e => e?.platform === 'metz' && e.device_id && typeof e.entity_id === 'string');
   return entries.filter(e => e.entity_id.startsWith('media_player.')).map(e => ({
     entity:e.entity_id,
-    name:hass.states[e.entity_id]?.attributes.friendly_name || e.entity_id,
+    name:hass?.states?.[e.entity_id]?.attributes?.friendly_name || e.entity_id,
     remote:entries.find(r => r.device_id === e.device_id && r.entity_id.startsWith('remote.'))?.entity_id
   }));
 }
@@ -146,7 +146,7 @@ class MetzRemoteEditor extends HTMLElement {
     const selected = list.find(t => t.entity === this.config.entity);
     this.tv.value = selected?.entity || '';
     this.shadowRoot.querySelector('p').textContent = !list.length ? 'Kein Metz-Fernseher gefunden.'
-      : selected && !this.ha.states[selected.remote] ? 'Unter Geräte & Dienste die Entität „Fernsteuerung“ am Metz-Gerät aktivieren.' : '';
+      : selected && !this.ha?.states?.[selected.remote] ? 'Unter Geräte & Dienste die Entität „Fernsteuerung“ am Metz-Gerät aktivieren.' : '';
   }
 }
 
@@ -158,21 +158,42 @@ class MetzRemoteCard extends HTMLElement {
     return list.length === 1 ? {entity:list[0].entity} : {};
   }
   get remoteId() {
-    return this.config.remote || televisions(this.ha).find(t => t.entity === this.config.entity)?.remote;
+    return this.config?.remote || televisions(this.ha).find(t => t.entity === this.config?.entity)?.remote;
+  }
+  get player() { return this.ha?.states?.[this.config?.entity]; }
+  get remote() { return this.ha?.states?.[this.remoteId]; }
+  get powerState() {
+    const player=this.player, phase=player?.attributes?.power_phase;
+    if (['on','playing'].includes(player?.state) && (phase==null||phase==='on')) return 'on';
+    if (player?.state==='off' && (phase==null||phase==='off')) return 'off';
+    return 'unknown';
+  }
+  get remoteReady() {
+    return this.powerState==='on' && ['on','off'].includes(this.remote?.state);
+  }
+  get canPower() {
+    return this.powerState==='on' ||
+      (this.powerState==='off' && !!(this.player?.attributes?.supported_features & 128));
+  }
+  get sources() {
+    const list=this.player?.attributes?.source_list;
+    return this.powerState==='on' && Array.isArray(list) ? list.filter(s=>typeof s==='string' && s.length) : [];
   }
   constructor() {
     super();
     this.attachShadow({mode:'open'}).innerHTML = layout;
     this.unlock = this.shadowRoot.querySelector('.unlock input');
     this.unlock.onchange = async () => {
+      if (!this.remoteReady || this.unlocking || typeof this.ha?.callService !== 'function') { this.render(); return; }
+      const remoteId=this.remoteId;
       const service = this.unlock.checked ? 'turn_on' : 'turn_off';
       this.error = '';
       this.unlocking = true;
       this.render();
       try {
-        await this.ha.callService('remote', service, {entity_id: this.remoteId});
+        await this.ha.callService('remote', service, {entity_id: remoteId});
       } catch (e) {
-        this.error = e.message || 'Tastensperre konnte nicht geändert werden.';
+        this.error = e?.message || 'Tastensperre konnte nicht geändert werden.';
       } finally {
         this.unlocking = false;
         this.render();
@@ -184,9 +205,10 @@ class MetzRemoteCard extends HTMLElement {
       const button = event.target.closest('button');
       if (button && !button.disabled) this.send(button.dataset.key);
     });
+    this.render();
   }
   setConfig(config) {
-    if ((config.entity && !config.entity.startsWith('media_player.')) || (config.remote && !config.remote.startsWith('remote.')))
+    if ((config?.entity && (typeof config.entity !== 'string' || !config.entity.startsWith('media_player.'))) || (config?.remote && (typeof config.remote !== 'string' || !config.remote.startsWith('remote.'))))
       throw Error('Bitte entity (Media Player) und remote (Fernsteuerung) angeben.');
     this.config = config;
     this.render();
@@ -194,26 +216,23 @@ class MetzRemoteCard extends HTMLElement {
   set hass(value) { this.ha = value; this.render(); }
   getCardSize() { return 11; }
   render() {
-    if (!this.config || !this.ha) return;
-    const player = this.ha.states[this.config.entity];
-    const remote = this.ha.states[this.remoteId];
+    const player = this.player, remote = this.remote, canCall = typeof this.ha?.callService === 'function';
     const a = player?.attributes || {};
-    const on = player && !['off','unavailable','unknown'].includes(player.state);
-    const off = player?.state === 'off';
-    const ready = on && ['on', 'off'].includes(remote?.state);
+    const on = this.powerState==='on', off = this.powerState==='off';
+    const ready = this.remoteReady && canCall;
     this.unlock.disabled = !ready || !!this.unlocking;
     this.unlock.checked = ready && remote.state === 'on';
     const show = (selector, value) => {
       const el = this.shadowRoot.querySelector(selector);
       if (el.textContent !== value) el.textContent = value;
     };
-    show('header b', (typeof this.config.name === 'string' && this.config.name.trim()) || 'Metz Classic');
+    show('header b', (typeof this.config?.name === 'string' && this.config.name.trim()) || 'Metz Classic');
     const power = this.shadowRoot.querySelector('[data-key=power]');
     power.dataset.state = on ? 'on' : off ? 'off' : 'unknown';
     power.title = on ? 'TV eingeschaltet – Ausschalten' : off ? 'TV im Standby – Einschalten' : 'TV-Status unbekannt';
     power.setAttribute('aria-label', power.title);
     const picker = this.sourcePicker;
-    const sources = on && Array.isArray(a.source_list) ? a.source_list : [];
+    const sources = this.sources;
     const current = on ? a.source : null;
     const signature = JSON.stringify([sources, current, off]);
     if (signature !== this.sourceSignature) {
@@ -228,44 +247,48 @@ class MetzRemoteCard extends HTMLElement {
     }
     const selected = current || '';
     if (!this.selecting && picker.value !== selected) picker.value = selected;
-    picker.disabled = !sources.length || !!this.selecting;
+    picker.disabled = !canCall || !sources.length || !!this.selecting;
     show('#station', on ? a.media_channel || (current === 'Metz-TV' ? 'Metz-TV' : 'Externer Eingang') : 'Metz Classic');
     show('h2', on ? a.media_title || (current === 'Metz-TV' ? 'TV-Programm' : current || 'Quelle wählen')
       : off ? 'Standby' : player ? 'Status unbekannt' : 'Media Player fehlt');
     show('#next', on && a.next_title ? 'Danach · '+a.next_title : '');
-    show('output', this.error || (!this.config.entity ? 'Bitte im Editor einen Fernseher auswählen.' : !remote ? 'Fernsteuerung aktivieren und Entitäts-ID prüfen.'
+    show('output', this.error || (!this.config?.entity ? 'Bitte im Editor einen Fernseher auswählen.' : !remote ? 'Fernsteuerung aktivieren und Entitäts-ID prüfen.'
       : on && !ready ? 'Fernsteuerung nicht verfügbar.' : ''));
     for (const b of this.shadowRoot.querySelectorAll('button')) {
       b.disabled = b.dataset.key === 'power'
-        ? !(on || (off && (a.supported_features & 128))) : this.unlock.disabled || !this.unlock.checked;
+        ? !canCall || !this.canPower : this.unlock.disabled || !this.unlock.checked;
     }
   }
   async chooseSource(source) {
-    if (!source || this.selecting) return;
+    if (!this.sources.includes(source) || this.selecting || typeof this.ha?.callService !== 'function') return;
     this.error = '';
     this.selecting = true;
     this.render();
     try {
       await this.ha.callService('media_player', 'select_source', {entity_id:this.config.entity, source});
     } catch (e) {
-      this.error = e.message || 'Quellenwechsel fehlgeschlagen';
+      this.error = e?.message || 'Quellenwechsel fehlgeschlagen';
     } finally {
       this.selecting = false;
       this.render();
     }
   }
   async send(id) {
+    if (typeof id!=='string' || typeof this.ha?.callService !== 'function') return;
+    if (id==='power') { if(!this.canPower)return; }
+    else if ((!Object.hasOwn(keys,id) && !/^[0-9]$/.test(id)) ||
+        !this.remoteReady || this.remote?.state!=='on' || this.unlocking) return;
     this.error = '';
     try {
       if (id === 'power') {
         const entity_id = this.config.entity;
-        const off = this.ha.states[entity_id].state === 'off';
+        const off = this.powerState === 'off';
         await this.ha.callService('media_player', off ? 'turn_on' : 'turn_off', {entity_id});
       } else {
         await this.ha.callService('remote','send_command',{entity_id:this.remoteId,command:[id]});
       }
     } catch (e) {
-      this.error = e.message || 'Befehl fehlgeschlagen';
+      this.error = e?.message || 'Befehl fehlgeschlagen';
     }
     this.render();
   }

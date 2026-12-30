@@ -56,7 +56,29 @@ if(location.hash === "#test"){
  await Promise.resolve();
  card.hass={states:{}};
  check(powerColor()==='rgb(131, 139, 147)' && find('power').disabled,'Grau');
+ // Directly invoke handlers as well: stale UI state must never cause a service call.
+ const count=calls.length;
+ await card.send('power'); await card.send('ok'); await card.chooseSource(sources[0]);
+ await unlock.onchange();
+ check(calls.length===count,'Kein Befehl ohne HA-Service');
  refresh();
+ const readyHa=card.ha;
+ for(const state of ['unknown','unavailable',undefined]){
+   card.hass={...readyHa,states:{...readyHa.states,[entity]:{...readyHa.states[entity],state}}};
+   check(find('power').disabled&&picker.disabled&&find('ok').disabled,'Unbekannter Player gesperrt');
+   await card.send('power');await card.chooseSource(sources[0]);await card.send('ok');await unlock.onchange();
+ }
+ card.hass={...readyHa,states:{[entity]:{...readyHa.states[entity],attributes:{...readyHa.states[entity].attributes,power_phase:'turning_on'}},[remote]:readyHa.states[remote]}};
+ await card.send('power');await card.send('ok');await card.chooseSource(sources[0]);
+ check(find('power').disabled,'Übergangsphase gesperrt');
+ card.hass={...readyHa,states:{[entity]:readyHa.states[entity]}};
+ check(find('ok').disabled&&unlock.disabled,'Remote fehlt');
+ await card.send('ok');await unlock.onchange();
+ card.hass={...readyHa,states:{...readyHa.states,[remote]:{state:'unknown'}}};
+ await card.send('ok');await unlock.onchange();
+ refresh();
+ await card.chooseSource('Nicht vorhandene Quelle');await card.send('ungültig');
+ check(calls.length===count,'Keine Stale-/Invalid-Aktionen');
  check(powerColor()==='rgb(21, 148, 81)','Wieder ein');
  const Card=customElements.get('metz-remote-card');
  const editor=Card.getConfigElement();
@@ -79,6 +101,6 @@ if(location.hash === "#test"){
  check(heading()==='Wohnzimmer' && card.remoteId==='remote.demo' && !find('ok').disabled,'Editor');
  card.setConfig(Card.getStubConfig({...ha,entities:{a:ha.entities['media_player.demo'],r:ha.entities['remote.demo']}}));
  check(card.remoteId==='remote.demo','Automatische Zuordnung');
- result.textContent='OK · Editor, '+buttons.length+' Tasten, HDMI und Standby';
+ result.textContent='OK · Editor, '+buttons.length+' Tasten, HDMI, Standby und Null-Guards';
  })();
 };

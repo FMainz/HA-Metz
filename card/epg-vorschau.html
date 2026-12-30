@@ -15,7 +15,7 @@ const allRows=catalog.map((s,i)=>({...s,status:'ok',stale:false,available_until:
 let phase='on', playingStation=90, selection=catalog.map(s=>s.station_id), days=3, timers=[];
 function data(){return {station_ids:selection,days,catalog,stations:allRows.filter(s=>selection.includes(s.station_id)),timers:[...timers],refreshing:false,storage_error:false};}
 function update(){card.hass={entities:{[uid]:{entity_id:uid,platform:'metz'}},
- states:{[uid]:{attributes:{power_phase:phase,friendly_name:'Metz Demo',station_id:phase==='on'?playingStation:undefined}}},
+ states:{[uid]:{state:phase==='on'?'playing':phase==='off'?'off':'unknown',attributes:{power_phase:phase,friendly_name:'Metz Demo',station_id:phase==='on'?playingStation:undefined}}},
  callWS:async req=>{
   calls.push(req);
   if(req.service==='configure_epg_cache'){selection=req.service_data.station_ids;days=req.service_data.days;}
@@ -191,7 +191,64 @@ if(location.hash==='#test'){
     check(selection.length===14&&card.shadowRoot.querySelectorAll('.row[data-station-id]').length===14,'14 Sender angezeigt');
     card.data={...card.data,refreshing:true,refresh_done:9,refresh_total:14};card.render();
     check(card.shadowRoot.querySelector('.status').textContent.includes('9/14 Sender'),'Fortschrittsanzeige');
-    document.querySelector('#result').textContent='OK: Zeitachse, Details, Aufnahme, Offline-Anzeige, Senderwahl, schmale Kacheln, Jetzt-Linie, Rückblick, 14 Sender und Fortschritt';
+    // A vanished or rescheduled event must not leave a recordable selection.
+    const originalData=card.data, validRows=metzEpgRows(originalData.stations);
+    const station=validRows[0], future=station.events[1];
+    card.selected={station,event:future};
+    card.data={...originalData,stations:[{...station,events:[station.events[0],{...future,end:iso(Date.parse(future.end)+60000)}]},...validRows.slice(1)]};
+    card.render();
+    check(card.selected===null&&!find('record'),'Geänderte Eventzeit hebt Auswahl auf');
+    const beforeCalls=calls.length;
+    card.selected={station,event:future};
+    await card.record();
+    check(calls.length===beforeCalls,'Veraltete Aufnahme gesperrt');
+    const staleCount=calls.length;
+    card.data={...originalData,stations:[null,{station_id:0,events:[]},{...station,events:[null,{event_id:99,start:'bad',end:'bad'},future]}],catalog:null};
+    card.render();
+    check(card.shadowRoot.querySelectorAll('.event').length===1,'Ungültige Sender/Events werden übersprungen');
+    await card.watch(station,station.events[0]);
+    const target=card.shadowRoot.querySelector('[data-event]');
+    target.dataset.event='99:100';target.click();
+    check(card.selected===null&&calls.length===staleCount,'Ungültiger Index und veralteter Watch gesperrt');
+    card.data=originalData;card.render();
+    const ha=card.ha; const callsBeforeMissing=calls.length;
+    card.hass={...ha,states:{[uid]:{...ha.states[uid],state:'unknown'}}};
+    check(find('refresh').disabled,'Unbekannter Media Player blockiert Aktualisierung');
+    await card.refresh();await card.watch(station,station.events[0]);
+    card.selected={station,event:future};await card.record();
+    check(calls.length===callsBeforeMissing,'Keine physische Aktion bei unbekanntem Player');
+    // Configuration is only cache metadata, so preserving existing watched IDs
+    // during transitions remains available even without a current catalogue.
+    card.data={...card.data,catalog:[]};
+    card.draft=[90,95];
+    await card.configure();
+    check(calls.at(-1).service==='configure_epg_cache','Cache-Konfiguration trotz unbekanntem Zustand');
+    const missingCallCount=calls.length;
+    card.hass={...ha,states:{}};
+    check(find('refresh').disabled&&card.selected===null,'Entfernter Player verwirft Auswahl');
+    await card.load();await card.refresh();await card.record();await card.keepTVOn();await card.configure();
+    check(calls.length===missingCallCount,'Keine Aktion bei fehlendem Player');
+    update();await delay();
+    check(card.data&&card.shadowRoot.querySelector('.event'),'Wieder vorhandener Player lädt Cache');
+    let finishRead;
+    const pendingRead=new Promise(r=>finishRead=r);
+    const keepState={...card.data,manual_busy:true,manual_initial_power:'off',manual_status:'refreshing'};
+    card.data=keepState;card.render();
+    const keepHa=card.ha;let keepCalls=0;
+    card.hass={...keepHa,callWS:async req=>{
+      if(req.service==='get_epg_cache')return pendingRead;
+      if(req.service==='keep_epg_tv_on'){
+        keepCalls++;
+        return {response:{[uid]:{...keepState,manual_status:'kept_on',manual_busy:false}}};
+      }
+      return keepHa.callWS(req);
+    }};
+    const read=card.load();
+    check(card.busy&&!find('keep-on').disabled,'TV anlassen trotz laufendem Cache-Abruf möglich');
+    await card.keepTVOn();
+    finishRead({response:{[uid]:keepState}});await read;
+    check(keepCalls===1&&card.data.manual_status==='kept_on','Verspäteter Cache-Abruf überlagert TV-anlassen nicht');
+    document.querySelector('#result').textContent='OK: Zeitachse, Details, Aufnahme, Offline-Anzeige, Senderwahl, schmale Kacheln, Jetzt-Linie, Rückblick, 14 Sender, Fortschritt, Null- und Stale-Guards';
   })().catch(e=>{document.querySelector('#result').textContent='FEHLER: '+e.message;console.error(e);});
 }
 </script></body></html>

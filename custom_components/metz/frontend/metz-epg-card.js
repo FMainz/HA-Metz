@@ -4,11 +4,19 @@ const metzEpgEsc = value => String(value ?? '').replace(/[&<>"']/g, c =>
 const METZ_EPG_WINDOW = 3 * 3600000;
 // Keep the last half-hour visible on the next three-hour page.
 const METZ_EPG_STEP = METZ_EPG_WINDOW - 1800000;
-const metzEpgStationOrder = rows => [...(rows||[])].sort((a,b)=>
+const metzEpgArray = value => Array.isArray(value)?value:[];
+const metzEpgStationId = id => Number.isInteger(id)&&id>=1&&id<=65535;
+const metzEpgRows = rows => metzEpgArray(rows).filter(s=>metzEpgStationId(s?.station_id));
+const metzEpgEvent = e => Number.isInteger(e?.event_id)&&e.event_id>=0&&e.event_id<=65535
+  &&typeof e.start==='string'&&typeof e.end==='string'
+  &&Number.isFinite(Date.parse(e.start))&&Date.parse(e.end)>Date.parse(e.start);
+const metzEpgSameEvent = (a,b) => metzEpgEvent(a)&&metzEpgEvent(b)&&a.event_id===b.event_id
+  &&a.start===b.start&&a.end===b.end;
+const metzEpgStationOrder = rows => metzEpgRows(rows).sort((a,b)=>
   (a.channel_number??65536)-(b.channel_number??65536)||a.station_id-b.station_id);
 const metzEpgTVs = hass => Object.values(hass?.entities || {})
-  .filter(e => e.platform === 'metz' && e.entity_id.startsWith('media_player.'))
-  .map(e => ({id:e.entity_id, name:hass.states[e.entity_id]?.attributes?.friendly_name || e.entity_id}));
+  .filter(e => e?.platform === 'metz' && typeof e.entity_id==='string' && e.entity_id.startsWith('media_player.'))
+  .map(e => ({id:e.entity_id, name:hass?.states?.[e.entity_id]?.attributes?.friendly_name || e.entity_id}));
 const metzEpgClock = value => new Date(value).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const metzEpgDate = value => new Date(value).toLocaleString('de-DE', {weekday:'short', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 // Align to the preceding quarter hour, then include one more quarter:
@@ -61,12 +69,14 @@ class MetzEpgCard extends HTMLElement {
     this.busy = false;
     this.message = '';
     this.generation = 0;
+    this.dataRevision=0;
+    this.keepingTVOn=false;
   }
   static getStubConfig(hass) {
     const tvs=metzEpgTVs(hass); return {entity:tvs.length===1?tvs[0].id:undefined, title:'Metz Programmübersicht'};
   }
   static getConfigElement() { return document.createElement('metz-epg-card-editor'); }
-  getCardSize() { return 3+(this.data?.stations?.length || 2); }
+  getCardSize() { return 3+(metzEpgRows(this.data?.stations).length || 2); }
   setConfig(config) {
     this.cfg = {...config};
     this.data = null;
@@ -75,23 +85,55 @@ class MetzEpgCard extends HTMLElement {
     this.settings = false;
     this.generation++;
     this.busy = false;
+    this._initialLoad=false;
+    this.keepingTVOn=false;
     this.render();
-    if (this.isConnected && this.ha) this.load();
+    if (this.isConnected && this.player) this.load();
   }
-  get entity() { const tvs=metzEpgTVs(this.ha); return this.cfg.entity || (tvs.length===1?tvs[0].id:undefined); }
-  get phase() { return this.ha?.states?.[this.entity]?.attributes?.power_phase; }
+  get entity() {
+    const tvs=metzEpgTVs(this.ha);
+    if(this.cfg.entity) return typeof this.cfg.entity==='string'&&this.cfg.entity.startsWith('media_player.')?this.cfg.entity:undefined;
+    return tvs.length===1?tvs[0].id:undefined;
+  }
+  get player() { return this.ha?.states?.[this.entity]; }
+  get phase() {
+    const phase=this.player?.attributes?.power_phase;
+    if(this.player?.state==='unavailable')return undefined;
+    if(phase==='on'&&['on','playing'].includes(this.player?.state))return phase;
+    if(phase==='off'&&this.player?.state==='off')return phase;
+    return ['turning_on','turning_off'].includes(phase)?phase:undefined;
+  }
+  get canCall() { return !!this.player && typeof this.ha?.callWS==='function'; }
+  get canControl() { return this.canCall && ['on','off'].includes(this.phase); }
+  get canKeepOn() { return this.canCall && !!this.data?.manual_busy; }
+  resolveSelection(station,event) {
+    if(!metzEpgStationId(station?.station_id)||!metzEpgEvent(event))return null;
+    const current=metzEpgRows(this.data?.stations).find(s=>s.station_id===station.station_id);
+    const chosen=metzEpgArray(current?.events).find(e=>metzEpgSameEvent(e,event));
+    return chosen?{station:current,event:chosen}:null;
+  }
+  resolveIndex(rows, index) {
+    if(typeof index!=='string'||!/^\d+:\d+$/.test(index))return null;
+    const [si,i]=index.split(':').map(Number);
+    if(!Number.isSafeInteger(si)||!Number.isSafeInteger(i))return null;
+    const station=rows[si];
+    return this.resolveSelection(station,metzEpgArray(station?.events)[i]);
+  }
+  reconcileSelection() {
+    if(this.selected)this.selected=this.resolveSelection(this.selected.station,this.selected.event);
+  }
   get playingStation() {
     const id=this.ha?.states?.[this.entity]?.attributes?.station_id;
     return this.phase==='on' && Number.isInteger(Number(id)) && Number(id)>0 ? Number(id) : null;
   }
   isPlaying(station,event,now=Date.now()) {
-    return this.playingStation===station.station_id && Date.parse(event.start)<=now && Date.parse(event.end)>now;
+    return metzEpgStationId(station?.station_id)&&metzEpgEvent(event)&&this.playingStation===station.station_id && Date.parse(event.start)<=now && Date.parse(event.end)>now;
   }
   scheduledTimer(station,event) {
-    if(station.channel_number==null)return null;
+    if(station?.channel_number==null||!metzEpgEvent(event))return null;
     const start=Date.parse(event.start), end=Date.parse(event.end);
-    return (this.data?.timers||[]).find(t=>{
-      if(t.channel_number!==station.channel_number)return false;
+    return metzEpgArray(this.data?.timers).find(t=>{
+      if(t?.channel_number!==station.channel_number)return false;
       const a=Date.parse(t.start), b=Date.parse(t.end);
       if(!(b>start&&a<end)) return false;
       return (a===start&&b>=end&&b-end<60000) ||
@@ -99,17 +141,17 @@ class MetzEpgCard extends HTMLElement {
     })||null;
   }
   set hass(value) {
-    const oldEntity = this.entity, oldPhase = this.phase, oldStation=this.playingStation;
+    const oldEntity = this.entity, oldPhase = this.phase, oldStation=this.playingStation, hadPlayer=!!this.player, hadCall=this.canCall;
     this.ha = value;
-    if (oldEntity !== this.entity) {
+    if (oldEntity !== this.entity || hadPlayer!==!!this.player) {
       this.data = null; this.selected = null; this.draft = []; this.settings = false;
-      this.generation++; this.busy=false; this._initialLoad=false;
+      this.generation++; this.busy=false; this._initialLoad=false; this.keepingTVOn=false;
     }
-    if (this.isConnected && !this.data && !this.busy && !this._initialLoad) {
+    if (this.isConnected && this.canCall && !this.data && !this.busy && !this._initialLoad) {
       this._initialLoad = true;
       this.load();
     }
-    if (oldPhase !== this.phase || oldEntity !== this.entity || oldStation!==this.playingStation) this.render();
+    if (oldPhase !== this.phase || oldEntity !== this.entity || oldStation!==this.playingStation || hadPlayer!==!!this.player || hadCall!==this.canCall) this.render();
   }
   connectedCallback() {
     if (this.interval) clearInterval(this.interval);
@@ -122,46 +164,46 @@ class MetzEpgCard extends HTMLElement {
     this.interval = null;
     this.generation++;
     this.busy = false;
+    this.keepingTVOn=false;
   }
   async call(service, data={}, entity=this.entity) {
-    if (!entity) throw new Error('Zuerst einen Metz Media Player auswählen.');
+    if (!entity || entity!==this.entity || !this.canCall) throw new Error('Zuerst einen Metz Media Player auswählen.');
     const result = await this.ha.callWS({type:'call_service', domain:'metz', service,
       target:{entity_id:entity}, service_data:data, return_response:true});
     const response = result?.response?.[entity];
-    if (!response) throw new Error('Keine Antwort von Home Assistant.');
+    if (!response || typeof response!=='object' || Array.isArray(response)) throw new Error('Keine Antwort von Home Assistant.');
     return response;
   }
   async load() {
-    if (!this.entity || this.busy) return;
-    const generation = this.generation, entity = this.entity;
+    if (!this.canCall || this.busy || this.keepingTVOn) return;
+    const generation = this.generation, entity = this.entity, revision=this.dataRevision;
     this.busy = true;
     try {
       const data = await this.call('get_epg_cache', {}, entity);
-      if (generation !== this.generation || entity !== this.entity) return;
+      if (generation !== this.generation || entity !== this.entity || revision!==this.dataRevision) return;
       this.data = data;
-      if (this.selected) {
-        const station=data.stations?.find(s=>s.station_id===this.selected.station.station_id);
-        const event=station?.events?.find(e=>e.event_id===this.selected.event.event_id&&e.start===this.selected.event.start);
-        this.selected=event?{station,event}:null;
-      }
+      this.reconcileSelection();
       if (!this.settings) {
-        this.draft = data.station_ids?.length ? [...data.station_ids] :
+        this.draft = metzEpgArray(data.station_ids).length ? metzEpgArray(data.station_ids).filter(metzEpgStationId) :
           metzEpgStationOrder(data.catalog).slice(0,6).map(s=>s.station_id);
         this.days = data.days || 3;
       }
     } catch (e) {
-      if (generation === this.generation) this.message = metzEpgProblem(e);
+      if (generation === this.generation && revision===this.dataRevision) this.message = metzEpgProblem(e);
     } finally {
       if (generation === this.generation) { this.busy = false; this.render(); }
     }
   }
   async configure() {
-    if (this.busy) return;
+    if (this.busy || this.data?.manual_busy || !this.canCall) return;
+    const ids=[...new Set(this.draft)], days=Number(this.days);
+    if(!ids.length||ids.some(id=>!metzEpgStationId(id))
+        ||!Number.isInteger(days)||days<1||days>7)return;
     const generation = this.generation, entity=this.entity;
     this.busy=true; this.message=''; this.render();
     try {
       const response = await this.call('configure_epg_cache',
-        {station_ids:this.draft.map(Number), days:Number(this.days)}, entity);
+        {station_ids:ids, days}, entity);
       if(generation !== this.generation) return;
       this.data=response;
       this.settings=false;
@@ -170,7 +212,7 @@ class MetzEpgCard extends HTMLElement {
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
   async refresh() {
-    if(this.busy || this.data?.manual_busy || !this.entity || !['on','off'].includes(this.phase)) return;
+    if(this.busy || this.data?.manual_busy || this.data?.refreshing || !this.canControl) return;
     const wake = this.phase === 'off';
     if(wake && !window.confirm('Der Fernseher wird für die EPG-Aktualisierung kurz eingeschaltet und danach wieder in Standby versetzt. Fortfahren?')) return;
     const generation=this.generation, entity=this.entity;
@@ -184,14 +226,24 @@ class MetzEpgCard extends HTMLElement {
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
   async keepTVOn() {
+    if(this.keepingTVOn||!this.canKeepOn||this.data?.manual_status==='returning')return;
+    const generation=this.generation, entity=this.entity;
+    // Do not block this time-sensitive flag on an unrelated in-flight cache read.
+    this.dataRevision++;
+    this.keepingTVOn=true;this.render();
     try {
-      this.data=await this.call('keep_epg_tv_on');
+      const result=await this.call('keep_epg_tv_on',{},entity);
+      if(generation!==this.generation)return;
+      this.data=result;
       this.message='Der Fernseher bleibt eingeschaltet.';
-    } catch(e){this.message=metzEpgProblem(e);}
-    this.render();
+    } catch(e){if(generation===this.generation)this.message=metzEpgProblem(e);}
+    finally {if(generation===this.generation){this.keepingTVOn=false;this.render();}}
   }
   async watch(station,event) {
-    if(this.busy || this.isPlaying(station,event) || !['on','off'].includes(this.phase) ||
+    const current=this.resolveSelection(station,event);
+    if(!current)return;
+    ({station,event}=current);
+    if(this.busy || this.isPlaying(station,event) || !this.canControl ||
         Date.parse(event.start)>Date.now() || Date.parse(event.end)<=Date.now()) return;
     const wake=this.phase==='off', entity=this.entity, generation=this.generation;
     if(wake && !window.confirm('Fernseher einschalten und „'+station.station_name+'“ ansehen?')) return;
@@ -207,8 +259,9 @@ class MetzEpgCard extends HTMLElement {
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
   async record() {
+    this.reconcileSelection();
     const selected = this.selected;
-    if(!selected || this.scheduledTimer(selected.station,selected.event) || this.data?.manual_busy || !['on','off'].includes(this.phase) || Date.parse(selected.event.start) <= Date.now() || this.busy) return;
+    if(!selected || this.scheduledTimer(selected.station,selected.event) || this.data?.manual_busy || !this.canControl || Date.parse(selected.event.start) <= Date.now() || this.busy) return;
     const {station,event}=selected, entity=this.entity, generation=this.generation;
     const wake=this.phase==='off';
     if (!window.confirm('Aufnahmetimer für „'+event.title+'“ anlegen?'+
@@ -220,8 +273,9 @@ class MetzEpgCard extends HTMLElement {
         duration_minutes:Math.ceil((Date.parse(event.end)-Date.parse(event.start))/60000),
         wake_if_off:wake, expected_event_id:event.event_id, expected_end:event.end},entity);
       if(generation!==this.generation) return;
+      if(!result.timer)throw new Error('Keine Antwort von Home Assistant.');
       if(Array.isArray(result.timers))this.data={...this.data,timers:result.timers};
-      else if(result.timer)this.data={...this.data,timers:[...(this.data?.timers||[]).filter(t=>t.timer_id!==result.timer.timer_id),result.timer]};
+      else if(result.timer)this.data={...this.data,timers:[...metzEpgArray(this.data?.timers).filter(t=>t&&t.timer_id!==result.timer.timer_id),result.timer]};
       this.message=result.created ? 'Aufnahmetimer bestätigt: '+result.timer.title :
         'Aufnahmetimer war bereits vorhanden: '+result.timer.title;
       if(result.power_result==='standby')this.message+=' · TV wieder im Standby.';
@@ -238,13 +292,14 @@ class MetzEpgCard extends HTMLElement {
     const showNow=now>=this.windowStart&&now<end;
     const nowPosition=(now-this.windowStart)/METZ_EPG_WINDOW*100;
     const marker=showNow?`<span class="now-line" style="left:${nowPosition}%" aria-hidden="true"></span>`:'';
-    const rows=data?.stations || [], catalog=metzEpgStationOrder(data?.catalog);
+    const rows=metzEpgRows(data?.stations), catalog=metzEpgStationOrder(data?.catalog);
     const storage=data?.storage_error ? ' · Speicherfehler: Daten ggf. nur vorübergehend verfügbar' : '';
     const manualLabels={checking:'TV-Zustand wird geprüft',waking:'TV wird eingeschaltet',refreshing:'EPG-Daten werden gelesen',standby:'Standby-Rückkehr wird geprüft',returning:'TV kehrt in Standby zurück',
       complete:'Letzte manuelle Aktualisierung beendet',kept_on:'TV nach Aktualisierung bewusst angelassen',error:'Aktualisierung beendet · Hinweis beachten'};
     const progress=data?.refreshing&&data.refresh_total>0?' · '+data.refresh_done+'/'+data.refresh_total+' Sender':'';
     const status=(data?.manual_busy || ['error','kept_on'].includes(data?.manual_status) ? manualLabels[data.manual_status] :
       data?.refreshing?'EPG wird aktualisiert':({on:'TV erreichbar',off:'TV im Standby oder nicht erreichbar',turning_on:'TV wird eingeschaltet',turning_off:'TV schaltet ab'}[this.phase]||'TV-Zustand wird ermittelt'))+progress+storage;
+    this.reconcileSelection();
     const sel=this.selected;
     const event=sel?.event;
     const scroll=this.shadowRoot.querySelector('.scroll')?.scrollLeft || 0;
@@ -304,26 +359,26 @@ class MetzEpgCard extends HTMLElement {
       .record,.timer-mark{color:var(--error-color,#b92d2d);font-weight:650}
       </style><ha-card>
         <header><h2>${metzEpgEsc(this.cfg.title || 'Metz Programmübersicht')}</h2>
-          <button data-act="settings" aria-expanded="${this.settings}" title="${this.settings?'Senderauswahl einklappen':'Senderauswahl aufklappen'}">Sender · ${data?.station_ids?.length || 0} <span aria-hidden="true">${this.settings?'▴':'▾'}</span></button></header>
+          <button data-act="settings" aria-expanded="${this.settings}" title="${this.settings?'Senderauswahl einklappen':'Senderauswahl aufklappen'}">Sender · ${metzEpgArray(data?.station_ids).length} <span aria-hidden="true">${this.settings?'▴':'▾'}</span></button></header>
         <div class="status sub">${metzEpgEsc(status)}
         ${data?.manual_status==='error'?` · <span title="${metzEpgEsc(data.manual_message)}">${metzEpgEsc(metzEpgProblem(data.manual_message))}</span>`:''}
-        ${data?.manual_busy&&data?.manual_initial_power==='off'&&data?.manual_status!=='returning'?` <button data-act="keep-on">TV anlassen</button>`:''}</div>
+        ${data?.manual_busy&&data?.manual_initial_power==='off'&&data?.manual_status!=='returning'?` <button data-act="keep-on" ${this.keepingTVOn||!this.canKeepOn?'disabled':''}>TV anlassen</button>`:''}</div>
         ${this.settings?`<div class="settings"><b>Sender auswählen</b> <span class="sub" id="selection-count">${this.draft.length} ausgewählt</span>
           <div class="toolbar"><label>Erste <input id="preset-stations" type="number" min="1" max="${catalog.length}" value="${Math.max(1,this.presetCount??(this.draft.length||Math.min(6,catalog.length)))}" ${!catalog.length?'disabled':''} style="width:5em"> Sender</label>
           <button data-act="select-first" ${!catalog.length?'disabled':''}>Übernehmen</button><button data-act="select-all" ${!catalog.length?'disabled':''}>Alle auswählen</button><button data-act="select-none" ${!catalog.length?'disabled':''}>Auswahl leeren</button></div>
           <div class="stations">${catalog.length?catalog.map(s=>`<label><input type="checkbox" data-station="${s.station_id}" ${this.draft.includes(s.station_id)?'checked':''}>
               ${metzEpgEsc(s.channel_number ? s.channel_number+' · '+s.station_name : s.station_name || s.station_id)}</label>`).join(''):'Senderliste noch nicht verfügbar.'}</div>
           <label>Vorschau <select id="days">${[1,2,3,4,5,6,7].map(d=>`<option value="${d}" ${d===Number(this.days)?'selected':''}>${d} Tage</option>`).join('')}</select></label>
-          <button data-act="configure" ${this.busy||data?.manual_busy||!this.draft.length?'disabled':''}>Auswahl speichern &amp; bei laufendem TV laden</button>
+          <button data-act="configure" ${this.busy||data?.manual_busy||!this.draft.length||!this.canCall?'disabled':''}>Auswahl speichern &amp; bei laufendem TV laden</button>
           <small>Viele Sender können die Aktualisierungszeit verlängern.</small></div>`:''}
         <div class="toolbar"><button data-act="prevday" title="Einen Tag zurück" ${canGoBack?'':'disabled'}>« Tag</button><button data-act="prev" title="2½ Stunden zurück (30 Minuten Überlappung)" ${canGoBack?'':'disabled'}>‹</button><button data-act="now">Jetzt</button>
           <button data-act="next" title="2½ Stunden weiter (30 Minuten Überlappung)">›</button><button data-act="nextday" title="Einen Tag weiter">Tag »</button>
           <b>${metzEpgDate(this.windowStart)} – ${metzEpgClock(end)}</b>${showNow?'<small class="now-clock">Jetzt: '+metzEpgClock(now)+'</small>':''}
-          <button data-act="refresh" ${this.busy||data?.manual_busy||data?.refreshing||!this.entity||!['on','off'].includes(this.phase)?'disabled':''}>${this.phase==='off'?'TV einschalten und aktualisieren':'Aktualisieren'}</button>
+          <button data-act="refresh" ${this.busy||data?.manual_busy||data?.refreshing||!this.canControl?'disabled':''}>${this.phase==='off'?'TV einschalten und aktualisieren':'Aktualisieren'}</button>
           ${this.phase==='off'?'<small class="standby-hint">(Danach automatisch zurück in Standby)</small>':''}</div>
         ${rows.length?`<div class="scroll"><div class="grid"><div class="row"><div class="station">Sender</div><div class="axis">${Array.from({length:6},(_,i)=>`<span>${metzEpgClock(this.windowStart+i*1800000)}</span>`).join('')}${marker}</div></div>
         ${rows.map((s,si)=> {
-          const events=(s.events||[]).map((e,i)=>({e,i})).filter(({e})=>Date.parse(e.start)<end&&Date.parse(e.end)>this.windowStart);
+          const events=metzEpgArray(s.events).map((e,i)=>({e,i})).filter(({e})=>metzEpgEvent(e)&&Date.parse(e.start)<end&&Date.parse(e.end)>this.windowStart);
           return `<div class="row" data-station-id="${s.station_id}"><div class="station">${metzEpgEsc(s.channel_number?s.channel_number+' · '+(s.station_name||s.station_id):s.station_name||s.station_id)}
           <small title="${metzEpgEsc(s.sampled_at?'Stand: '+metzEpgDate(s.sampled_at):'Noch keine Messung')}">${s.available_until?'bis '+metzEpgDate(s.available_until):'keine Vorschau'}${s.stale?' · älter':''}</small></div>
           <div class="lane">${events.length?events.map(({e,i})=>{
@@ -332,16 +387,16 @@ class MetzEpgCard extends HTMLElement {
             const compact=b-a<=20*60000, narrow=b-a<=10*60000;
             const scheduled=this.scheduledTimer(s,e);
             const label=metzEpgClock(e.start)+'–'+metzEpgClock(e.end)+' · '+(e.title||'–')+(playing?' · Läuft bereits':'')+(scheduled?' · Aufnahme programmiert':'');
-            return `<button class="event ${past?'past':''} ${current?'current':''} ${playing?'playing':''} ${compact?'compact':''} ${narrow?'narrow':''}" data-event="${si}:${i}" aria-expanded="${sel?.station.station_id===s.station_id && sel.event.event_id===e.event_id && sel.event.start===e.start}" style="left:${(a-this.windowStart)/METZ_EPG_WINDOW*100}%;width:${(b-a)/METZ_EPG_WINDOW*100}%"
+            return `<button class="event ${past?'past':''} ${current?'current':''} ${playing?'playing':''} ${compact?'compact':''} ${narrow?'narrow':''}" data-event="${si}:${i}" aria-expanded="${sel?.station.station_id===s.station_id && metzEpgSameEvent(sel.event,e)}" style="left:${(a-this.windowStart)/METZ_EPG_WINDOW*100}%;width:${(b-a)/METZ_EPG_WINDOW*100}%"
              title="${metzEpgEsc(label)}" aria-label="${metzEpgEsc(label)}"><small>${metzEpgClock(e.start)}–${metzEpgClock(e.end)}${playing?' · Läuft bereits':''}</small><strong>${scheduled?'<span class="timer-mark" aria-hidden="true">● </span>':''}${narrow?(scheduled?'':'…'):metzEpgEsc(e.title||'–')}</strong></button>
              ${current&&!playing&&!compact?`<button class="watch" data-watch="${si}:${i}" style="right:${100-(b-this.windowStart)/METZ_EPG_WINDOW*100}%;width:min(28px,${(b-a)/METZ_EPG_WINDOW*100}%)"
              aria-label="${metzEpgEsc((s.station_name||'Sender')+' jetzt ansehen')}" title="Jetzt ansehen"
-             ${this.busy||!['on','off'].includes(this.phase)?'disabled':''}>▶</button>`:''}`;
+             ${this.busy||!this.canControl?'disabled':''}>▶</button>`:''}`;
           }).join(''):'<div class="empty">Keine Programmdaten im Zeitfenster</div>'}${marker}</div></div>
           ${event&&sel.station.station_id===s.station_id?`<section class="details" data-details-station="${s.station_id}"><small>${metzEpgEsc(sel.station.station_name)} · ${metzEpgDate(event.start)}–${metzEpgClock(event.end)}</small>
           <h3>${metzEpgEsc(event.title)}</h3><p>${metzEpgEsc(event.short)}</p><p>${metzEpgEsc(event.long)}</p>
-          ${Date.parse(event.start)<=now&&Date.parse(event.end)>now?`<button data-act="watch-detail" ${this.busy||this.isPlaying(sel.station,event,now)||!['on','off'].includes(this.phase)?'disabled':''}>${this.isPlaying(sel.station,event,now)?'Läuft bereits':'▶ Jetzt ansehen'}</button>`:''}
-          <button class="record" data-act="record" ${this.busy||this.scheduledTimer(sel.station,event)||data?.manual_busy||!['on','off'].includes(this.phase)||Date.parse(event.start)<=now?'disabled':''}>${this.scheduledTimer(sel.station,event)?'● Aufnahme programmiert':'● Aufnehmen'}</button>
+          ${Date.parse(event.start)<=now&&Date.parse(event.end)>now?`<button data-act="watch-detail" ${this.busy||this.isPlaying(sel.station,event,now)||!this.canControl?'disabled':''}>${this.isPlaying(sel.station,event,now)?'Läuft bereits':'▶ Jetzt ansehen'}</button>`:''}
+          <button class="record" data-act="record" ${this.busy||this.scheduledTimer(sel.station,event)||data?.manual_busy||!this.canControl||Date.parse(event.start)<=now?'disabled':''}>${this.scheduledTimer(sel.station,event)?'● Aufnahme programmiert':'● Aufnehmen'}</button>
           <button data-act="close">Schließen</button>${sel.station.stale?'<p class="sub">Programmdaten sind älter. Vor dem Anlegen werden sie am TV überprüft.</p>':''}<output role="status">${metzEpgEsc(this.message)}</output></section>`:''}`;
         }).join('')}</div></div>`:'<div class="empty">Klicke auf „Aktualisieren“, um die ersten sechs TV-Sender zu laden. Anschließend kannst du die Auswahl über „Sender“ ändern.</div>'}
         ${!event?`<output role="status">${metzEpgEsc(this.message)}</output>`: ''}
@@ -350,17 +405,18 @@ class MetzEpgCard extends HTMLElement {
     const stationScroller=this.shadowRoot.querySelector('.stations'); if(stationScroller)stationScroller.scrollTop=stationScroll;
     this.shadowRoot.querySelector('ha-card').onclick=e=>{
       const button=e.target.closest('button');
-      if(!button||button.disabled)return;
+      if(!button||button.disabled||!this.shadowRoot.contains(button))return;
       if(button.dataset.watch){
-        const [si,i]=button.dataset.watch.split(':').map(Number);
-        this.watch(rows[si],rows[si].events[i]);return;
+        const chosen=this.resolveIndex(rows,button.dataset.watch);
+        if(chosen)this.watch(chosen.station,chosen.event);
+        return;
       }
       if(button.dataset.event){
-        const [si,i]=button.dataset.event.split(':').map(Number);
-        const station=rows[si], chosen=station.events[i];
-        const same=this.selected?.station.station_id===station.station_id &&
-          this.selected.event.event_id===chosen.event_id && this.selected.event.start===chosen.start;
-        this.selected=same?null:{station,event:chosen};
+        const chosen=this.resolveIndex(rows,button.dataset.event);
+        if(!chosen)return;
+        const same=this.selected?.station.station_id===chosen.station.station_id &&
+          metzEpgSameEvent(this.selected.event,chosen.event);
+        this.selected=same?null:chosen;
         this.message='';
         this.render();return;
       }
@@ -394,13 +450,15 @@ class MetzEpgCard extends HTMLElement {
       this.render();
     };
     this.shadowRoot.querySelector('ha-card').onchange=e=>{
+      if(!this.shadowRoot.contains(e.target))return;
       if(e.target.id==='days'){this.days=Number(e.target.value);return;}
       if(e.target.id==='preset-stations'){this.presetCount=Number(e.target.value);return;}
       if(e.target.dataset.station!==undefined){
         const uid=Number(e.target.dataset.station);
+        if(!metzEpgStationId(uid)||!catalog.some(s=>s.station_id===uid))return;
         this.draft=e.target.checked?[...new Set([...this.draft,uid])]:this.draft.filter(id=>id!==uid);
         this.shadowRoot.querySelector('#selection-count').textContent=this.draft.length+' ausgewählt';
-        this.shadowRoot.querySelector('[data-act="configure"]').disabled=this.busy||!!data?.manual_busy||!this.draft.length;
+        this.shadowRoot.querySelector('[data-act="configure"]').disabled=this.busy||!!data?.manual_busy||!this.draft.length||!this.canCall;
       }
     };
   }
