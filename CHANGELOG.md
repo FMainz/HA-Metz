@@ -9,7 +9,7 @@
 - Beide Karten schützen vor Aktionen bei fehlenden Entitäten oder unklarem TV-Zustand. Veraltete oder ungültige EPG-Auswahlen werden verworfen. Bestätigungen für Aufnahme und Einschalten erfolgen jetzt direkt in der EPG-Karte statt über Browser-Popups; separate Status- und Fehlermeldungen.
 - EPG-Cache-Abrufe und das Öffnen/Schließen von Sendungsdetails bewahren die Scrollposition des Dashboards. Senderzeilen und Bedienelemente werden gezielt aktualisiert statt vollständig ersetzt. Ein Zahnrad kennzeichnet die Sender- und Vorschau-Einstellungen.
 - Wake-on-LAN-Buttons bei fehlender MAC-Adresse gesperrt; kleinere Korrekturen an Parser, Beschriftungen und CSS.
-- Die Korrekturen aus der ersten Review-Priorität wurden am Topas mit beiden Karten getestet. Weitere Geräte und Wake-on-WLAN bleiben Gegenstand des Beta-Tests.
+- Praxistest am Topas 65TY91 (V2.33A): beide Karten, Scrollposition bei langen Senderlisten sowie Aufnahmeprogrammierung mit vorübergehendem Einschalten und automatischer Rückkehr in Standby bestätigt. 191 Python-Tests und EPG-Browsertests in Firefox und Chromium bestanden. Andere Geräte und Wake-on-WLAN bleiben Gegenstand des Beta-Tests.
 
 ## 0.3.0-beta.1
 

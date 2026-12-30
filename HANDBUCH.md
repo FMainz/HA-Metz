@@ -197,7 +197,7 @@ Die zusätzliche Dashboard-Karte **Metz Programmübersicht** wird wie
 die Fernbedienung automatisch als Karte angeboten. In der Karte unter
 **Aktualisieren** lädt bei der ersten Verwendung auch ohne vorherige
 Senderauswahl die Senderliste und die ersten bis zu sechs TV-Sender.
-Unter **Sender** die Anzahl der ersten Sender direkt auswählen oder
+Unter **⚙ Sender** die Anzahl der ersten Sender direkt auswählen oder
 individuell per Checkbox zusammenstellen (keine feste Anzahlbegrenzung), Vorschauzeitraum
 (1–7 Tage, Standard 3) einstellen und Auswahl speichern. Die Senderliste,
 die Einstellung und die
@@ -248,7 +248,7 @@ Kürzlich beendete Sendungen bleiben, sofern bereits im Cache vorhanden, bis
 30 Minuten nach ihrem Ende in Grau sichtbar. Es werden keine historischen
 Sendungen nachträglich abgerufen. Eine
 Sendung anklicken: Kurz-/Langbeschreibung und Sendezeit erscheinen
-direkt unter der ausgewählten Senderzeile, nicht am Ende der Liste. Mit **Aufnehmen** und Bestätigung wird
+direkt unter der ausgewählten Senderzeile, nicht am Ende der Liste. Die Scrollposition bleibt dabei erhalten. Mit **Aufnehmen** und Bestätigung wird
 ein zukünftiger Aufnahmetimer auf dem Gerät angelegt. Ist der TV im Standby,
 wird er nach Bestätigung vorübergehend geweckt und danach nur unter
 sicheren Bedingungen wieder ausgeschaltet. Bereits erreichbare TV bleiben
