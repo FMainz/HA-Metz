@@ -352,10 +352,34 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         start,end = self._record_setup("off")
         result = await self.c.program_recording(90,start,5,True,7,end)
         self.m.wake.assert_called_once_with(self.c.mac)
-        self.m.get_epg_events.assert_called_once_with(self.c.tv.host,90,4000,4300)
+        self.m.get_epg_events.assert_called_once_with(self.c.tv.host,90,400,7900)
         self.m.create_recording_timer.assert_called_once_with(self.c.tv.host,90,1,start,5)
         self.c.tv.key.assert_called_once_with("off")
         self.assertEqual(result["power_result"],"standby")
+
+    async def test_record_short_event_verified_in_wider_window(self):
+        start,end = self._record_setup("on")
+        # Live Topas observation: the narrow window omitted the target;
+        # widening the request returned it with neighbours and original times.
+        def epg(host, station, a, b):
+            if (a,b)==(4000,4300):
+                return []
+            self.assertEqual((a,b),(400,7900))
+            return [Mock(event_id=6,start_utc=3700,end_utc=4000),
+                    Mock(event_id=7,start_utc=4000,end_utc=4300),
+                    Mock(event_id=8,start_utc=4300,end_utc=4500)]
+        self.m.get_epg_events.side_effect=epg
+        await self.c.program_recording(90,start,5,True,7,end)
+        self.m.create_recording_timer.assert_called_once_with(self.c.tv.host,90,1,start,5)
+
+    async def test_record_wider_window_rejects_changed_identity_or_time(self):
+        start,end = self._record_setup("on")
+        self.m.get_epg_events.return_value=[Mock(event_id=8,start_utc=4000,end_utc=4300),
+                                            Mock(event_id=7,start_utc=4001,end_utc=4300),
+                                            Mock(event_id=7,start_utc=4000,end_utc=4301)]
+        with self.assertRaisesRegex(RuntimeError,"Programmdaten haben sich geändert"):
+            await self.c.program_recording(90,start,5,True,7,end)
+        self.m.create_recording_timer.assert_not_called()
 
     async def test_record_already_on_preserves_power(self):
         start,end = self._record_setup("on")

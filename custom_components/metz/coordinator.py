@@ -34,6 +34,7 @@ _CommandResult = TypeVar("_CommandResult")
 PowerResult = Literal["standby", "kept_on", "unchanged"]
 
 _LOGGER = logging.getLogger(__name__)
+_EPG_VALIDATION_PADDING = 3600
 
 
 class StationSelection(TypedDict):
@@ -406,12 +407,22 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 # Validate the selected programme against the TV's current EPG.
                 # This also permits safely using older cached data while off.
                 if expected_event_id is not None:
+                    # Topas 65TY91 / V2.33A returned no matching programme for
+                    # a narrow 20–30-minute query, even with freshly read EPG.
+                    # A wider read returns the event; keep the exact identity
+                    # and timestamps below, never broaden the actual timer.
+                    window_start = max(0, begin - _EPG_VALIDATION_PADDING)
+                    window_end = min(0xFFFFFFFF, end + _EPG_VALIDATION_PADDING)
                     async with self.epg_lock:
                         events = await self.hass.async_add_executor_job(
-                            get_epg_events, self.tv.host, station_id, begin, end)
+                            get_epg_events, self.tv.host, station_id, window_start, window_end)
                     if not any(event.event_id == expected_event_id and
                                event.start_utc == begin and event.end_utc == end
                                for event in events):
+                        _LOGGER.debug("Recording EPG mismatch: station=%s expected=(%s,%s,%s), "
+                                      "window=(%s,%s), returned=%s", station_id, expected_event_id,
+                                      begin, end, window_start, window_end,
+                                      [(event.event_id, event.start_utc, event.end_utc) for event in events[:10]])
                         raise HomeAssistantError("Programmdaten haben sich geändert. Bitte aktualisieren.")
                 async with self.timer_lock:
                     if (self._control_revision != revision or self.phase != "on" or self.shutdown):

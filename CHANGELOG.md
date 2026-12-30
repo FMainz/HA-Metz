@@ -1,5 +1,9 @@
 # Versionsverlauf
 
+## Unveröffentlicht
+
+- Timer-Prüfung: EPG-Abfragefenster um je eine Stunde erweitern, weil der Topas bei kurzen, exakt begrenzten Abfragen passende Sendungen auslassen kann. Die genaue Event-ID, Start- und Endzeit bleiben unverändert Voraussetzung für eine Aufnahme.
+
 ## 0.3.0-beta.2
 
 - Interne Neuordnung: Coordinator, Dienste und gemeinsame Konstanten aus der Integrationseinrichtung ausgegliedert; EPG-Aktionsfelder vereinheitlicht, Typannotationen und Modul-Logger ergänzt.
