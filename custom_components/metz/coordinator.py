@@ -574,11 +574,12 @@ class Coordinator(DataUpdateCoordinator[Status]):
                             raise UpdateFailed(str(exc)) from exc
                         self.failures += 1
                         if self.failures == 1:
-                            return self.data
+                            return self.data if self.data is not None else empty
                     else:
                         self.failures = 0
                         if status.is_on:
-                            if status.active != self.data.active or monotonic() - check.started >= 15:
+                            if ((self.data is not None and status.active != self.data.active)
+                                    or monotonic() - check.started >= 15):
                                 self.shutdown = None
                                 self.transition("on")
                             return status

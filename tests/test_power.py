@@ -94,6 +94,33 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.c.phase, "on")
         self.assertEqual(self.c.failures, 0)
 
+    async def test_shutdown_missing_previous_status(self):
+        self.c.phase = "on"
+        self.c.data = None
+        self.c.shutdown = self.m.Shutdown(0)
+        self.c.data = await self.tick(1)
+        self.assertEqual(self.c.data.active, 0)
+        self.assertEqual(self.c.phase, "on")
+        self.assertIsNotNone(self.c.shutdown)
+        await self.tick(15)
+        self.assertIsNone(self.c.shutdown)
+        self.assertEqual(self.c.phase, "on")
+        self.m.wake.assert_not_called()
+
+    async def test_shutdown_missing_status_after_first_timeout(self):
+        self.c.phase = "on"
+        self.c.data = None
+        self.c.shutdown = self.m.Shutdown(0)
+        error = self.m.MetzError()
+        error.__cause__ = TimeoutError()
+        self.c.tv.status.side_effect = error
+        self.c.data = await self.tick(1)
+        self.assertEqual(self.c.data, self.m.Status({}, None, None))
+        self.assertEqual(self.c.phase, "on")
+        await self.tick(2)
+        self.assertEqual(self.c.phase, "turning_off")
+        self.m.wake.assert_not_called()
+
     async def test_cancel_shutdown_same_source(self):
         self.c.tv.status.return_value = self.m.Status({}, 16, 0)
         self.c.data = await self.tick(0)
