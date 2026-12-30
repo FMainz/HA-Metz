@@ -1,5 +1,6 @@
 """Metz Classic RCRService. Protocol reference: solaris256/metz-desktop-remote."""
 import argparse
+import re
 from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPException
 from ipaddress import IPv4Address
@@ -7,6 +8,8 @@ from xml.etree import ElementTree as ET
 
 SERVICE = "urn:metz.de:service:RCRService:1"
 PATH = "/services/rcr/control/RCRService"
+MAX_RESPONSE_BYTES = 262144
+_XML_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
 KEYS = {
     **{str(i): i + 1 for i in range(10)},
     "f1": 12, "f2": 13, "f3": 14,
@@ -56,11 +59,20 @@ def parse_status(fields):
 class Client:
     """Blocking HTTP calls. Run in the HA executor."""
 
-    def __init__(self, host):
+    def __init__(self, host: str | IPv4Address, *, source_address: str | IPv4Address | None = None):
         self.host = str(IPv4Address(host))
+        # Optional local IPv4 bind on multi-NIC hosts; None uses OS routing.
+        self.source_address = (str(IPv4Address(source_address)), 0) if source_address is not None else None
 
     def call(self, action, *, on_response=None, **args):
-        params = "".join(f"<{key}>{int(value)}</{key}>" for key, value in args.items())
+        if not isinstance(action, str) or not _XML_NAME.fullmatch(action):
+            raise MetzError("Invalid SOAP action name")
+        if any(not _XML_NAME.fullmatch(key) for key in args):
+            raise MetzError("Invalid SOAP parameter name")
+        try:
+            params = "".join(f"<{key}>{int(value)}</{key}>" for key, value in args.items())
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise MetzError("Invalid SOAP parameter value") from exc
         data = (
             '<?xml version="1.0" encoding="utf-8"?>'
             '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
@@ -68,7 +80,7 @@ class Client:
             f'<s:Body><u:{action} xmlns:u="{SERVICE}">{params}</u:{action}>'
             '</s:Body></s:Envelope>'
         ).encode()
-        conn = HTTPConnection(self.host, 49200, timeout=4)
+        conn = HTTPConnection(self.host, 49200, timeout=4, source_address=self.source_address)
         try:
             conn.request("POST", PATH, data, {
                 "SOAPAction": f'"{SERVICE}#{action}"',
@@ -77,7 +89,11 @@ class Client:
             response = conn.getresponse()
             if response.status != 200:
                 raise MetzError(f"HTTP {response.status}")
-            body = response.read(262144)
+            # Read one sentinel byte beyond the limit. A complete response
+            # exactly at the limit is valid; never parse a truncated prefix.
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(body) > MAX_RESPONSE_BYTES:
+                raise MetzError(f"SOAP response exceeds {MAX_RESPONSE_BYTES} bytes")
             if on_response is not None:
                 on_response(body)  # Optional diagnostic: original SOAP body before parsing.
             root = ET.fromstring(body)
@@ -93,8 +109,12 @@ class Client:
     def status(self, *, on_response=None):
         return parse_status(self.call("GetDeviceList", on_response=on_response))
 
-    def key(self, name):
-        self.call("SendKeyCode", KeyCode=KEYS[name], DestinationDevice=0, ButtonHold=0)
+    def key(self, name: str) -> None:
+        try:
+            code = KEYS[name]
+        except (KeyError, TypeError) as exc:
+            raise MetzError(f"Unknown key: {name!r}") from exc
+        self.call("SendKeyCode", KeyCode=code, DestinationDevice=0, ButtonHold=0)
 
     def select(self, number):
         self.call("SendKeyCode", KeyCode=255, DestinationDevice=number, ButtonHold=0)

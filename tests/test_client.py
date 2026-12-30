@@ -14,7 +14,8 @@ import client
 class ProtocolTest(unittest.TestCase):
     def setUp(self):
         patcher = patch.object(client, "HTTPConnection")
-        self.conn = patcher.start().return_value
+        self.connection = patcher.start()
+        self.conn = self.connection.return_value
         self.addCleanup(patcher.stop)
         self.response = self.conn.getresponse.return_value
         self.response.status = 200
@@ -78,6 +79,53 @@ class ProtocolTest(unittest.TestCase):
         self.reply("SendKeyCode")
         self.tv.key("mute")
         self.assertIn(b"<KeyCode>35</KeyCode>", self.conn.request.call_args.args[2])
+
+    def test_unknown_key_fails_before_network(self):
+        for name in ("mut", "", None, []):
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(client.MetzError, "Unknown key"):
+                    self.tv.key(name)
+        self.connection.assert_not_called()
+
+    def test_response_at_limit_is_valid(self):
+        self.reply("GetDeviceList", "<DeviceList>0;TV</DeviceList>")
+        body = self.response.read.return_value
+        self.response.read.return_value = body + b" " * (client.MAX_RESPONSE_BYTES - len(body))
+        self.assertEqual(self.tv.status(), client.Status({0: "TV"}, None, None))
+        self.response.read.assert_called_once_with(client.MAX_RESPONSE_BYTES + 1)
+        self.conn.close.assert_called_once()
+
+    def test_oversize_response_is_rejected_before_parse(self):
+        self.response.read.return_value = b"x" * (client.MAX_RESPONSE_BYTES + 1)
+        bodies = []
+        with patch.object(client.ET, "fromstring") as parse:
+            with self.assertRaisesRegex(client.MetzError, "SOAP response exceeds 262144 bytes"):
+                self.tv.status(on_response=bodies.append)
+            parse.assert_not_called()
+        self.assertEqual(bodies, [])
+        self.response.read.assert_called_once_with(client.MAX_RESPONSE_BYTES + 1)
+        self.conn.close.assert_called_once()
+
+    def test_optional_source_address(self):
+        self.reply("GetDeviceList", "<DeviceList>0;TV</DeviceList>")
+        self.tv.status()
+        self.connection.assert_called_once_with("192.0.2.1", 49200, timeout=4, source_address=None)
+        self.connection.reset_mock()
+        tv = client.Client("192.0.2.1", source_address="192.0.2.2")
+        tv.status()
+        self.connection.assert_called_once_with("192.0.2.1", 49200, timeout=4,
+                                                source_address=("192.0.2.2", 0))
+        for invalid in ("not-an-ip", "::1"):
+            with self.assertRaises(ValueError):
+                client.Client("192.0.2.1", source_address=invalid)
+
+    def test_invalid_soap_arguments_fail_before_network(self):
+        for action, args in (("bad<action", {}), ("GetDeviceList", {"bad<param": 1}),
+                             ("GetDeviceList", {"Param": "abc"})):
+            with self.subTest(action=action, args=args):
+                with self.assertRaises(client.MetzError):
+                    self.tv.call(action, **args)
+        self.connection.assert_not_called()
 
     def test_invalid_list(self):
         for fields in ({}, {"DeviceList":"1;TV;2"}, {"DeviceList":"abc;TV"}):
