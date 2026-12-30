@@ -247,6 +247,7 @@ class MetzEpgCard extends HTMLElement {
   finishConfirmation(accepted) {
     const pending=this.confirmation;
     if(!pending)return;
+    const inline=!!this.shadowRoot.querySelector('dialog.inline-confirm');
     this.confirmation=null;
     if(accepted&&(!this.confirmationValid(pending)||this.busy)){
       this.actionError='TV-Zustand oder Programmdaten haben sich geändert. Bitte erneut versuchen.';
@@ -254,7 +255,7 @@ class MetzEpgCard extends HTMLElement {
     }
     this.render();
     if(pending.focus){
-      [...this.shadowRoot.querySelectorAll('button')].find(b=>b.dataset[pending.focus.key]===pending.focus.value)?.focus();
+      [...this.shadowRoot.querySelectorAll('button')].find(b=>b.dataset[pending.focus.key]===pending.focus.value)?.focus({preventScroll:!inline});
     }
     if(!accepted)return;
     this.approvedConfirmation=pending;
@@ -348,6 +349,23 @@ class MetzEpgCard extends HTMLElement {
     } catch(e) { if(generation===this.generation){this.message='';this.actionError=metzEpgProblem(e);} }
     finally { if(generation===this.generation){this.busy=false;this.render();} }
   }
+  dashboardScrollPositions() {
+    // HA dashboards can scroll in an ancestor inside a different shadow root,
+    // not in the window or the EPG grid itself. Keep every scrollable ancestor.
+    const positions=[];
+    const visited=new Set();
+    let node=this;
+    while(node){
+      node=node.assignedSlot || node.parentElement || node.getRootNode()?.host;
+      if(!node||visited.has(node))break;
+      visited.add(node);
+      if(node.scrollTop||node.scrollLeft||node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)
+        positions.push([node,node.scrollLeft,node.scrollTop]);
+    }
+    const page=this.ownerDocument.scrollingElement;
+    if(page&&!visited.has(page))positions.push([page,page.scrollLeft,page.scrollTop]);
+    return positions;
+  }
   render() {
     const now=Date.now(), earliest=metzEpgStart(now);
     // Keep navigation within the short recent viewing window.
@@ -370,6 +388,7 @@ class MetzEpgCard extends HTMLElement {
       this.actionError='TV-Zustand oder Programmdaten haben sich geändert. Bitte erneut versuchen.';
     }
     const confirmation=this.confirmation;
+    const oldDialog=this.shadowRoot.querySelector('dialog');
     const oldDialogFocus=this.shadowRoot.activeElement?.dataset?.act;
     const sel=this.selected;
     const event=sel?.event;
@@ -377,7 +396,7 @@ class MetzEpgCard extends HTMLElement {
       <div class="error action-error" role="alert">${metzEpgEsc(this.actionError)}</div>`;
     const scroll=this.shadowRoot.querySelector('.scroll')?.scrollLeft || 0;
     const stationScroll=this.shadowRoot.querySelector('.stations')?.scrollTop || 0;
-    this.shadowRoot.innerHTML=`<style>
+    const html=`<style>
       :host{display:block;color:var(--primary-text-color,#182831);font:500 14px/1.35 system-ui}
       ha-card{display:block;padding:16px;background:var(--card-background-color,#fff);border-radius:16px}
       header{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -486,8 +505,17 @@ class MetzEpgCard extends HTMLElement {
           <div class="toolbar"><button data-act="cancel-confirm" autofocus>Abbrechen</button><button data-act="accept-confirm" ${this.busy?'disabled':''}>Bestätigen</button></div>
         </dialog>`:''}
       </ha-card>`;
+    // Cache polls often return the same visible content. Do not detach the
+    // focused controls or the browser's scroll anchor for an unchanged view.
+    const changed=this._renderedHTML!==html;
+    const dashboardScroll=changed?this.dashboardScrollPositions():[];
+    if(changed){
+      this.shadowRoot.innerHTML=html;
+      this._renderedHTML=html;
+    }
     const dialog=this.shadowRoot.querySelector('dialog');
-    if(dialog){
+    let openingInlineDialog=false;
+    if(changed&&dialog){
       dialog.addEventListener('cancel',e=>{e.preventDefault();this.finishConfirmation(false);});
       try {
         dialog.showModal();
@@ -503,12 +531,18 @@ class MetzEpgCard extends HTMLElement {
         dialog.addEventListener('keydown',e=>{
           if(e.key==='Escape'){e.preventDefault();this.finishConfirmation(false);}
         });
-        dialog.querySelector('[data-act="cancel-confirm"]').focus();
+        openingInlineDialog=!oldDialog;
+        dialog.querySelector('[data-act="cancel-confirm"]').focus({preventScroll:!openingInlineDialog});
       }
-      if(oldDialogFocus==='accept-confirm'&&!this.busy)dialog.querySelector('[data-act="accept-confirm"]').focus();
+      if(oldDialogFocus==='accept-confirm'&&!this.busy)dialog.querySelector('[data-act="accept-confirm"]').focus({preventScroll:true});
     }
     const scroller=this.shadowRoot.querySelector('.scroll'); if(scroller)scroller.scrollLeft=scroll;
     const stationScroller=this.shadowRoot.querySelector('.stations'); if(stationScroller)stationScroller.scrollTop=stationScroll;
+    // Flush layout before restoring scroll offsets. Explicit instant scrolling
+    // also cancels scroll anchoring adjustments from replacing the old rows.
+    if(changed&&!openingInlineDialog)for(const [node,left,top] of dashboardScroll){
+      if(node.scrollLeft!==left||node.scrollTop!==top)node.scrollTo({left,top,behavior:'instant'});
+    }
     this.shadowRoot.querySelector('ha-card').onclick=e=>{
       const button=e.target.closest('button');
       if(!button||button.disabled||!this.shadowRoot.contains(button))return;

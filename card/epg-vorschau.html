@@ -2,7 +2,7 @@
 <title>Metz EPG – Offline-Vorschau</title><style>body{font-family:system-ui;background:#eef2f4;padding:20px;max-width:1100px;margin:auto}button.demo{margin:8px 0;padding:8px}metz-epg-card{display:block}#result{color:#176630}</style></head>
 <body><h1>Metz EPG – Vorschau</h1><p>Simulierte Programmdaten, kein echter Fernseher.</p><button class="demo" id="toggle">TV ein/aus (Simulation)</button><p id="result"></p>
 <script src="../custom_components/metz/frontend/metz-epg-card.js"></script>
-<metz-epg-card></metz-epg-card>
+<div id="dashboard"><metz-epg-card></metz-epg-card></div>
 <script>
 const card=document.querySelector('metz-epg-card'), uid='media_player.demo', calls=[];
 const iso=t=>new Date(t).toISOString();
@@ -200,6 +200,34 @@ if(location.hash==='#test'){
     find('configure').click();
     await delay();
     check(selection.length===14&&card.shadowRoot.querySelectorAll('.row[data-station-id]').length===14,'14 Sender angezeigt');
+    // A long dashboard scrolled inside a shadow root (as in Lovelace).
+    const dashboard=document.querySelector('#dashboard');
+    const dashboardRoot=dashboard.attachShadow({mode:'open'});
+    dashboardRoot.innerHTML='<div style="height:380px;overflow:auto"><slot></slot></div>';
+    const viewport=dashboardRoot.firstElementChild;
+    const lowerTile=card.shadowRoot.querySelector('[data-event="10:1"]');
+    lowerTile.click();
+    const recordButton=find('record');
+    viewport.scrollTop=720;
+    recordButton.focus({preventScroll:true});
+    const top=viewport.scrollTop;
+    check(top>0,'Dashboard ist nach unten gescrollt');
+    await card.load();
+    check(viewport.scrollTop===top&&find('record')===recordButton&&card.shadowRoot.activeElement===recordButton,
+      'Unveränderte Cache-Aktualisierung erhält Scrollposition, Auswahl und Fokus');
+    // Visible progress forces a new render; the external scroll position must
+    // still be retained, including when a confirmation is opened and cancelled.
+    card.data={...card.data,refreshing:true,refresh_done:9,refresh_total:14};card.render();
+    await delay();
+    check(viewport.scrollTop===top&&card.selected?.station.station_id===100&&find('record'),
+      'Geänderte Cache-Daten erhalten Dashboard-Scrollposition und Auswahl');
+    find('record').click();
+    check(card.shadowRoot.querySelector('dialog')?.open&&viewport.scrollTop===top,'Aufnahme-Dialog ohne Scrollsprung');
+    find('cancel-confirm').click();
+    await delay();
+    check(viewport.scrollTop===top,'Dialog-Abbruch erhält Scrollposition');
+    find('close').click();
+    await card.load();
     card.data={...card.data,refreshing:true,refresh_done:9,refresh_total:14};card.render();
     check(card.shadowRoot.querySelector('.status').textContent.includes('9/14 Sender'),'Fortschrittsanzeige');
     // A vanished or rescheduled event must not leave a recordable selection.
@@ -299,7 +327,7 @@ if(location.hash==='#test'){
     check(card.message==='Aufnahmetimer bestätigt'&&card.cacheError.includes('Keine Antwort'),'Cachefehler überschreibt Aktionsmeldung nicht');
     update();await card.load();
     check(!card.cacheError&&card.message==='Aufnahmetimer bestätigt','Cachefehler nach erfolgreichem Lesen gelöscht');
-    document.querySelector('#result').textContent='OK: Zeitachse, Details, Aufnahme, Offline-Anzeige, Senderwahl, schmale Kacheln, Jetzt-Linie, Rückblick, 14 Sender, Fortschritt, Null- und Stale-Guards, Dialoge und Status/Fehler';
+    document.querySelector('#result').textContent='OK: Zeitachse, Details, Aufnahme, Offline-Anzeige, Senderwahl, schmale Kacheln, Jetzt-Linie, Rückblick, 14 Sender, Fortschritt, Null- und Stale-Guards, Dialoge, Dashboard-Scrollposition und Status/Fehler';
   })().catch(e=>{document.querySelector('#result').textContent='FEHLER: '+e.message;console.error(e);});
 }
 </script></body></html>
