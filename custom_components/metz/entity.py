@@ -1,6 +1,6 @@
 """Common device information."""
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from . import DOMAIN
+from .const import DOMAIN
 
 
 class MetzEntity(CoordinatorEntity):

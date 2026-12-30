@@ -2,7 +2,7 @@
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow
 
-from . import DOMAIN
+from .const import DOMAIN
 from .client import Client, MetzError
 from .wol import normalize_mac
 

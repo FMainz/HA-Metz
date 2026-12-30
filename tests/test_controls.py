@@ -53,6 +53,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
             "test_metz.client": module.client, "homeassistant.components.remote": fake,
             "homeassistant.const": types.SimpleNamespace(EntityCategory=types.SimpleNamespace(DIAGNOSTIC="diagnostic")),
             "test_metz": module, "test_metz.guide": module.guide, "test_metz.mecari": module.mecari,
+            "test_metz.const": module.const, "test_metz.schedule_cache": module.schedule_cache,
             "homeassistant.helpers.update_coordinator": fake,
             "homeassistant.exceptions": fake, "homeassistant.components.select": fake,
             "homeassistant.components.button": fake,
@@ -68,7 +69,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.c.epg_lock = asyncio.Lock()
         self.c.timer_lock = asyncio.Lock()
         self.c.schedule_cache = None
-        self.c.data = module.Status({0: "Metz-TV", 16: "HDMI 1 (Chromeplayer)", 20: "Cinch AV"}, 0, 0)
+        self.c.data = module.client.Status({0: "Metz-TV", 16: "HDMI 1 (Chromeplayer)", 20: "Cinch AV"}, 0, 0)
         self.source = self.select.MetzInput(self.c)
 
     async def test_buttons(self):

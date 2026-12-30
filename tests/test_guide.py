@@ -9,7 +9,7 @@ from test_power import load_module
 class GuideTest(unittest.TestCase):
     def setUp(self):
         self.m = load_module()
-        self.guide = self.m.Guide("tv")
+        self.guide = self.m.guide.Guide("tv")
         self.api = Mock()
         self.api.get_station_id.return_value = 90
         self.api.get_now_next.return_value = self.m.mecari.NowNext("A", 10, 1000, "B", 5)
@@ -72,13 +72,13 @@ class GuideTest(unittest.TestCase):
         self.api.get_timers.side_effect = [[], []]
         self.api.create_timer.return_value = 123
         start = "1970-01-01T00:33:20Z"
-        with self.assertRaisesRegex(self.m.MetzError, "not yet in the list"):
+        with self.assertRaisesRegex(self.m.client.MetzError, "not yet in the list"):
             self.m.guide.create_recording_timer("tv", 90, 1, start, 5)
         self.api.create_timer.assert_called_once()
         self.api.create_timer.reset_mock()
-        self.api.create_timer.side_effect = self.m.MetzError("timeout")
+        self.api.create_timer.side_effect = self.m.client.MetzError("timeout")
         self.api.get_timers.side_effect = [[]]
-        with self.assertRaisesRegex(self.m.MetzError, "before retrying"):
+        with self.assertRaisesRegex(self.m.client.MetzError, "before retrying"):
             self.m.guide.create_recording_timer("tv", 90, 1, start, 5)
         self.api.create_timer.assert_called_once()
 
@@ -100,7 +100,7 @@ class GuideTest(unittest.TestCase):
     def test_delete_not_verified(self):
         timer = self.m.mecari.TimerEntry(123, 42, 2000, 2300, 1, "", bytes(8), "Test", "")
         self.api.get_timers.side_effect = [[timer], [timer]]
-        with self.assertRaisesRegex(self.m.MetzError, "still in the list"):
+        with self.assertRaisesRegex(self.m.client.MetzError, "still in the list"):
             self.m.guide.delete_recording_timer("tv", 123)
         self.api.delete_timer.assert_called_once()
 
@@ -149,7 +149,7 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(self.guide.read().name, "Radio")
         self.api.get_now_next.assert_not_called()
         self.api.get_station_id.return_value = 90
-        self.api.get_now_next.side_effect = self.m.MetzError("no EPG")
+        self.api.get_now_next.side_effect = self.m.client.MetzError("no EPG")
         result = self.guide.read()
         self.assertEqual(result.slot, 1)
         self.assertIsNone(result.epg)
@@ -175,11 +175,11 @@ class BackgroundTest(unittest.IsolatedAsyncioTestCase):
         m = load_module()
         hass = Mock(config=Mock(components=set()))
         self.assertTrue(await m.async_setup(hass, {}))
-        calls = {call.args[2]: call.kwargs for call in m.async_register_platform_entity_service.call_args_list}
-        self.assertEqual(calls["get_timers"]["supports_response"], m.SupportsResponse.ONLY)
+        calls = {call.args[2]: call.kwargs for call in m.services.async_register_platform_entity_service.call_args_list}
+        self.assertEqual(calls["get_timers"]["supports_response"], m.services.SupportsResponse.ONLY)
         for action in ("create_timer", "delete_timer"):
             self.assertEqual(calls[action]["func"], f"async_{action}")
-            self.assertEqual(calls[action]["supports_response"], m.SupportsResponse.OPTIONAL)
+            self.assertEqual(calls[action]["supports_response"], m.services.SupportsResponse.OPTIONAL)
 
     async def test_hdmi_loads_choices_without_tuning(self):
         m = load_module()
@@ -188,7 +188,7 @@ class BackgroundTest(unittest.IsolatedAsyncioTestCase):
         entry = Mock(entry_id="tv", data={"host": "192.0.2.1"})
         c = m.Coordinator(hass, entry)
         c.phase = "on"
-        c.data = m.Status({}, 16, 0)
+        c.data = m.client.Status({}, 16, 0)
         hass.data["metz"] = {"tv": c}
         with patch.object(m.guide, "mecari") as api, patch.object(m.guide, "parse", return_value=[
             ("TV", "TV 1", 1, 90, "Erste"), ("Radio", "Radio 1", 1, 289, "Radio")
@@ -198,8 +198,8 @@ class BackgroundTest(unittest.IsolatedAsyncioTestCase):
             api.get_station_list.assert_called_once()
             api.get_station_id.assert_not_called()
             api.tune_station.assert_not_called()
-        self.assertEqual(m.async_set_service_schema.call_count, 2)
-        for call in m.async_set_service_schema.call_args_list:
+        self.assertEqual(m.services.async_set_service_schema.call_count, 2)
+        for call in m.services.async_set_service_schema.call_args_list:
             field = call.args[3]["fields"]["only_with_data"]
             self.assertIs(field["required"], True)
             self.assertIs(field["default"], False)
@@ -218,7 +218,7 @@ class BackgroundTest(unittest.IsolatedAsyncioTestCase):
         c = m.Coordinator(hass, entry)
         c.async_update_listeners = Mock()
         c.tv = Mock()
-        c.tv.status.return_value = m.Status({}, 0, 0)
+        c.tv.status.return_value = m.client.Status({}, 0, 0)
         pending = asyncio.Future()
 
         async def execute(fn, *args):
@@ -232,7 +232,7 @@ class BackgroundTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(c.command(c.tv.key, "vol_up"), 1)
         c.data = await c._async_update_data()
         entry.async_create_background_task.assert_called_once()
-        c.tv.status.return_value = m.Status({}, 16, 0)
+        c.tv.status.return_value = m.client.Status({}, 16, 0)
         c.data = await c._async_update_data()
         pending.set_result(m.guide.Programme(90, "Erste", 1, "TV", None))
         await c._guide_task
@@ -240,7 +240,7 @@ class BackgroundTest(unittest.IsolatedAsyncioTestCase):
         c.async_update_listeners.assert_not_called()
 
         # Returning to the tuner publishes a fresh result and notifies entities.
-        c.tv.status.return_value = m.Status({}, 0, 0)
+        c.tv.status.return_value = m.client.Status({}, 0, 0)
         pending = asyncio.Future()
         c.data = await c._async_update_data()
         expected = m.guide.Programme(61, "ZDF", 2, "TV", None)

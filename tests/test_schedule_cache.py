@@ -145,7 +145,7 @@ class ScheduleCacheTest(unittest.IsolatedAsyncioTestCase):
         await self.cache.configure([90],3,self.stations)
         rows=[{"event_id":7,"start":"2027-01-16T08:00:00+00:00",
                "end":"2027-01-16T09:00:00+00:00","end_epoch":self.now+90000,"title":"Test"}]
-        read=Mock(side_effect=[rows, self.m.MetzError("no EPG"), []])
+        read=Mock(side_effect=[rows, self.m.client.MetzError("no EPG"), []])
         with patch.dict(self.cache_module,{"read_schedule":read}):
             for expected in ("ok","unavailable","empty"):
                 await self.cache.refresh(self.c)

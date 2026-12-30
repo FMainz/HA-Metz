@@ -32,7 +32,7 @@ def load_module():
 
 class PowerTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.m = load_module()
+        self.m = load_module().coordinator
         self.m.monotonic = Mock(return_value=0)
         self.m.ping = AsyncMock(return_value=False)
         self.m.wake = Mock()
