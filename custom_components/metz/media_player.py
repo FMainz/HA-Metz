@@ -5,6 +5,7 @@ from homeassistant.components.media_player import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .client import MetzError
+from .const import EPG_DEFAULT_HOURS, EPG_DEFAULT_ONLY_WITH_DATA, STATION_ID_MIN, STATION_ID_MAX
 from .guide import create_recording_timer, delete_recording_timer, read_epg, read_timers
 
 from .sources import SourceEntity
@@ -129,10 +130,12 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
         c.keep_epg_tv_on()
         return c.schedule_cache.snapshot(c.guide.stations)
 
-    async def async_epg_details(self, station_id=None, stations=None, only_with_data=False):
+    async def async_epg_details(self, station_id=None, stations=None,
+                                only_with_data=EPG_DEFAULT_ONLY_WITH_DATA):
         return await self._query_epg(station_id, None, stations, only_with_data)
 
-    async def async_epg_schedule(self, station_id=None, hours=6, stations=None, only_with_data=False):
+    async def async_epg_schedule(self, station_id=None, hours=EPG_DEFAULT_HOURS, stations=None,
+                                 only_with_data=EPG_DEFAULT_ONLY_WITH_DATA):
         return await self._query_epg(station_id, hours, stations, only_with_data)
 
     async def _query_epg(self, station_id, hours, stations, only_with_data):
@@ -147,7 +150,7 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
         if stations:
             valid = {f"{c._entry.entry_id}:{uid}": uid
                      for uid, row in c.guide.stations.items()
-                     if row[3] == "TV" and 1 <= uid <= 65535}
+                     if row[3] == "TV" and STATION_ID_MIN <= uid <= STATION_ID_MAX}
             if "all" in stations:
                 ids = list(valid.values())
             elif all(key in valid for key in stations):
