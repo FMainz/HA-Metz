@@ -70,6 +70,17 @@ if(location.hash==='#test'){
     check(card.shadowRoot.querySelector('[data-event="0:1"] .timer-mark'),'Aufnahmemarkierung in Übersicht');
     await card.load();
     check(find('record').disabled,'Timer bleibt nach Cache-Aktualisierung gesperrt');
+    // Topas hardware reports a different programme number but the correct name.
+    const confirmed=timers[0];
+    timers[0]={...confirmed,channel_number:2,station_name:'Das Erste HD',station_id:90};
+    await card.load();
+    check(find('record').disabled&&card.shadowRoot.querySelector('[data-event="0:1"] .timer-mark'),
+      'Sender-ID hat Vorrang vor abweichender Timer-Programmnummer');
+    const {station_id:unused,...withoutId}=timers[0];
+    timers[0]=withoutId;await card.load();
+    check(find('record').disabled,'Eindeutiger Sendername hat Vorrang');
+    check(!card.scheduledTimer(allRows[1],allRows[1].events[1]),'Falscher Platz 2 nicht markiert');
+    timers[0]=confirmed;await card.load();
     card.shadowRoot.querySelector('[data-event="1:1"]').click();
     check(!find('record').disabled,'Andere zukünftige Aufnahme im Standby erlaubt');
     find('record').click();

@@ -120,14 +120,17 @@ class ScheduleCacheTest(unittest.IsolatedAsyncioTestCase):
         timer = {"timer_id": 42, "event_id": 7, "channel_number": 1,
                  "start": self.cache_module["_utc"](self.now+600),
                  "end": self.cache_module["_utc"](self.now+1800),
-                 "title": "Test", "window_state": "scheduled"}
+                 "title": "Test", "window_state": "scheduled",
+                 "station_id": 90, "station_name": "Das Erste HD"}
         self.assertIsNone(self.cache.snapshot({})["timers"])
         await self.cache.replace_timers([timer])
         self.assertEqual(self.cache.snapshot({})["timers"][0]["timer_id"], 42)
         self.store.async_load.return_value = deepcopy(self.store.async_save.await_args.args[0])
         restored = self.m.ScheduleCache(self.store)
         await restored.load()
-        self.assertEqual(restored.snapshot({})["timers"][0]["timer_id"], 42)
+        restored_timer = restored.snapshot({})["timers"][0]
+        self.assertEqual(restored_timer["timer_id"], 42)
+        self.assertEqual((restored_timer["station_id"], restored_timer["station_name"]),(90,"Das Erste HD"))
         self.now += 1801
         self.assertEqual(restored.snapshot({})["timers"], [])
         await restored.forget_timer(42)

@@ -81,6 +81,36 @@ class GuideTest(unittest.TestCase):
         self.assertTrue(result["created"])
         self.api.create_timer.assert_called_once_with("tv", 61, 2000, 5)
 
+    def test_timer_label_overrides_conflicting_programme_number(self):
+        stations = {299: ("Nick/Comedy Central+1", 28, "TV Liste 1", "TV"),
+                    130: ("Radio Bremen HD", 22, "TV Liste 1", "TV")}
+        timer = self.m.mecari.TimerEntry(18154707, 1235, 2000, 2300, 22,
+                    "Nick/Comedy Central+1", bytes(8), "Futurama", "Futurama")
+        self.api.get_timers.return_value = [timer]
+        row = self.m.guide.read_timers("tv", stations)["timers"][0]
+        self.assertEqual((row["channel_number"], row["station_id"], row["station_name"]),
+                         (22, 299, "Nick/Comedy Central+1"))
+        result = self.m.guide.create_recording_timer("tv", 299, 28, "1970-01-01T00:33:20Z", 5, stations, 1235)
+        self.assertFalse(result["created"])
+        self.assertEqual(result["timer"]["station_id"], 299)
+        self.api.create_timer.assert_not_called()
+        # The raw slot 22 must not cause a false match on Radio Bremen.
+        other = timer._replace(timer_id=18154708, logo="Radio Bremen HD", program=22)
+        self.api.get_timers.side_effect = [[timer], [timer, other]]
+        self.api.create_timer.return_value = 18154708
+        result = self.m.guide.create_recording_timer("tv", 130, 22, "1970-01-01T00:33:20Z", 5, stations, 1235)
+        self.assertTrue(result["created"])
+        self.assertEqual(result["timer"]["station_id"], 130)
+
+    def test_ambiguous_timer_label_blocks_duplicate(self):
+        stations = {299: ("Nick", 28, "TV Liste 1", "TV"), 300: ("Nick", 22, "TV Liste 1", "TV")}
+        timer = self.m.mecari.TimerEntry(123, 42, 2000, 2300, 22, "Nick", bytes(8), "Test", "")
+        self.api.get_timers.return_value = [timer]
+        self.assertNotIn("station_id", self.m.guide.read_timers("tv", stations)["timers"][0])
+        with self.assertRaisesRegex(ValueError, "unbekannt"):
+            self.m.guide.create_recording_timer("tv", 299, 28, "1970-01-01T00:33:20Z", 5, stations, 42)
+        self.api.create_timer.assert_not_called()
+
     def test_create_recording_timer_invalid_before_io(self):
         for sid, start, duration in (
             (0, "1970-01-01T00:33:20+00:00", 5),

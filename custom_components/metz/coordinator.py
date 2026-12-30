@@ -428,7 +428,8 @@ class Coordinator(DataUpdateCoordinator[Status]):
                     if (self._control_revision != revision or self.phase != "on" or self.shutdown):
                         raise HomeAssistantError("TV-Bedienung hat sich geändert.")
                     result = await self._await_tv_write(
-                        create_recording_timer, self.tv.host, station_id, station[1], start, duration_minutes)
+                        create_recording_timer, self.tv.host, station_id, station[1], start, duration_minutes,
+                        self.guide.stations, expected_event_id)
                     if self.schedule_cache and "timers" in result:
                         await self.schedule_cache.replace_timers(result["timers"])
             except asyncio.CancelledError:
@@ -471,7 +472,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 return
             cache.next_timer_poll = monotonic() + 30
             try:
-                result = await self.hass.async_add_executor_job(read_timers, self.tv.host)
+                result = await self.hass.async_add_executor_job(read_timers, self.tv.host, self.guide.stations)
                 await cache.replace_timers(result["timers"])
             except (MetzError, OSError, ValueError):
                 # Retain confirmed timers when TV is unreachable, never wake

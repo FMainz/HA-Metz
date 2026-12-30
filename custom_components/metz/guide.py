@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import logging
 from time import monotonic, time
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from . import mecari
 from .client import MetzError
@@ -46,6 +46,8 @@ class TimerData(TypedDict):
     timer_id: int
     event_id: int
     channel_number: int
+    station_name: NotRequired[str]
+    station_id: NotRequired[int]
     title: str
     short: str
     start: str
@@ -166,7 +168,23 @@ def read_epg(host, station_id=None, hours=None):
     return result
 
 
-def _timer_data(timer: mecari.TimerEntry, now: float) -> TimerData:
+def _timer_station_id(timer: mecari.TimerEntry, stations: dict[int, StationInfo]) -> int | None:
+    """Resolve the TV's timer label against unique TV station IDs.
+
+    On Topas V2.33A a timer for Nick/Comedy Central+1 (slot 28) returned
+    programme 22 but the correct name in the protocol's logo field. Never
+    let a contradictory slot override a present label; ambiguous names are
+    deliberately not resolved.
+    """
+    label = timer.logo.strip().casefold()
+    candidates = [uid for uid, (name, slot, _, kind) in stations.items()
+                  if kind == "TV" and 1 <= uid <= 65535 and
+                  (name.strip().casefold() == label if label else slot == timer.program)]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _timer_data(timer: mecari.TimerEntry, now: float,
+                stations: dict[int, StationInfo] | None = None) -> TimerData:
     state: Literal["scheduled", "in_window", "elapsed"]
     if now < timer.start:
         state = "scheduled"
@@ -174,16 +192,21 @@ def _timer_data(timer: mecari.TimerEntry, now: float) -> TimerData:
         state = "in_window"
     else:
         state = "elapsed"
-    return TimerData(timer_id=timer.timer_id, event_id=timer.event_id,
+    result = TimerData(timer_id=timer.timer_id, event_id=timer.event_id,
                 channel_number=timer.program, title=timer.title, short=timer.short,
                 start=_utc(timer.start), end=_utc(timer.end), window_state=state)
+    if timer.logo.strip():
+        result["station_name"] = timer.logo.strip()
+    if stations is not None and (uid := _timer_station_id(timer, stations)) is not None:
+        result["station_id"] = uid
+    return result
 
 
-def read_timers(host: str) -> TimerListResult:
+def read_timers(host: str, stations: dict[int, StationInfo] | None = None) -> TimerListResult:
     """Report the scheduled interval, never infer recorder activity."""
     timers = mecari.get_timers(host)
     now = time()
-    return {"count": len(timers), "timers": [_timer_data(timer, now) for timer in timers]}
+    return {"count": len(timers), "timers": [_timer_data(timer, now, stations) for timer in timers]}
 
 
 def _timer_start(value: str) -> int:
@@ -200,7 +223,9 @@ def _timer_start(value: str) -> int:
 
 
 def create_recording_timer(host: str, station_id: int, channel_number: int | None,
-                           start: str, duration_minutes: int) -> TimerCreateResult:
+                           start: str, duration_minutes: int,
+                           stations: dict[int, StationInfo] | None = None,
+                           expected_event_id: int | None = None) -> TimerCreateResult:
     """Create one future timer, then re-read the TV's own timer list."""
     start_epoch = _timer_start(start)
     if not (type(station_id) is int and 1 <= station_id <= 65535
@@ -209,20 +234,30 @@ def create_recording_timer(host: str, station_id: int, channel_number: int | Non
         raise ValueError("A valid TV station, future start and positive duration are required")
     end = start_epoch + duration_minutes * 60
     before = mecari.get_timers(host)
-    # The timer list reports programme numbers, not unique station IDs.
-    # An unlisted station can still be recorded, but if the same time window
-    # already exists and its station cannot be compared, do not risk a duplicate.
-    same_window = [t for t in before if t.start == start_epoch and t.end == end]
-    if channel_number is None:
-        if same_window:
-            raise ValueError("Bereits ein Timer für diesen Zeitraum vorhanden. "
-                             "Die Programmnummer des Senders ist unbekannt; "
-                             "bitte die Timerliste prüfen.")
-    else:
-        match = next((t for t in same_window if t.program == channel_number), None)
-        if match:
-            return {"created": False, "timer": _timer_data(match, time()),
-                    "timers": [_timer_data(t, time()) for t in before]}
+    # Compare existing timers by the resolved station, not the raw slot.
+    # A same-window timer with unknown identity must never trigger a second
+    # write. Different, positively identified stations may record in parallel.
+    candidates = [t for t in before if (t.start == start_epoch and t.end == end)
+                  or (expected_event_id is not None and expected_event_id > 0
+                      and t.event_id == expected_event_id and t.start < end and t.end > start_epoch)]
+    ambiguous = False
+    for timer in candidates:
+        resolved = _timer_station_id(timer, stations or {})
+        if resolved is not None:
+            same = resolved == station_id
+        elif not timer.logo.strip() and not stations and channel_number is not None:
+            # Backward compatibility for callers without a station catalogue.
+            same = timer.program == channel_number
+        else:
+            ambiguous = True
+            continue
+        if same:
+            return {"created": False, "timer": _timer_data(timer, time(), stations),
+                    "timers": [_timer_data(t, time(), stations) for t in before]}
+    if ambiguous:
+        raise ValueError("Bereits ein Timer für diesen Zeitraum vorhanden. "
+                         "Sender oder Programmnummer des vorhandenen Timers unbekannt; "
+                         "bitte die Timerliste prüfen.")
     if start_epoch <= time():
         raise ValueError("The start time has already passed")
     try:
@@ -239,8 +274,11 @@ def create_recording_timer(host: str, station_id: int, channel_number: int | Non
     match = next((t for t in after if t.timer_id == timer_id), None)
     if not match:
         raise MetzError(f"Timer ID {timer_id} is not yet in the list. Read the timer list before retrying.")
-    return {"created": True, "timer": _timer_data(match, time()),
-            "timers": [_timer_data(t, time()) for t in after]}
+    resolved = _timer_station_id(match, stations or {})
+    if resolved is not None and resolved != station_id:
+        raise MetzError(f"Timer ID {timer_id} refers to a different station. Read the timer list before retrying.")
+    return {"created": True, "timer": _timer_data(match, time(), stations),
+            "timers": [_timer_data(t, time(), stations) for t in after]}
 
 
 def delete_recording_timer(host, timer_id):

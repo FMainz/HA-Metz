@@ -91,7 +91,7 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
                 raise HomeAssistantError(f"Timer: {exc}") from exc
 
     async def async_get_timers(self):
-        return await self._timer_action(read_timers)
+        return await self._timer_action(read_timers, self.coordinator.guide.stations)
 
     async def async_create_timer(self, station_id, start, duration_minutes,
                                  wake_if_off=False, expected_event_id=None, expected_end=None):
@@ -105,7 +105,7 @@ class MetzPlayer(SourceEntity, MediaPlayerEntity):
         if not station or station[3] != "TV":
             raise ServiceValidationError(translation_domain="metz", translation_key="timer_station")
         return await self._timer_action(
-            create_recording_timer, station_id, station[1], start, duration_minutes
+            create_recording_timer, station_id, station[1], start, duration_minutes, c.guide.stations
         )
 
     async def async_delete_timer(self, timer_id):

@@ -129,6 +129,10 @@ def _load_timer(timer):
     result.update(start=_utc(start), end=_utc(end))
     for key in ("title", "short"):
         result[key] = timer[key] if isinstance(timer.get(key), str) else ""
+    if isinstance(timer.get("station_name"), str) and timer["station_name"].strip():
+        result["station_name"] = timer["station_name"].strip()
+    if _valid_int(timer.get("station_id"), 1, 65535):
+        result["station_id"] = timer["station_id"]
     return result
 
 

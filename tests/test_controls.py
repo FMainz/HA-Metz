@@ -324,7 +324,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         run = player.hass.async_add_executor_job = AsyncMock(return_value={"count": 0, "timers": []})
         self.c.tuner_active = False
         self.assertEqual(await player.async_get_timers(), {"count": 0, "timers": []})
-        run.assert_awaited_once_with(self.player.read_timers, self.c.tv.host)
+        run.assert_awaited_once_with(self.player.read_timers, self.c.tv.host, self.c.guide.stations)
         self.c.command.assert_not_awaited()
         run.side_effect = TimeoutError("timeout")
         with self.assertRaisesRegex(RuntimeError, "timeout"):
@@ -343,7 +343,7 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.c.tuner_active = False
         start = "2027-01-01T20:15:00+01:00"
         self.assertEqual(await player.async_create_timer(90, start, 30), {"created": True})
-        run.assert_awaited_once_with(self.player.create_recording_timer, self.c.tv.host, 90, 1, start, 30)
+        run.assert_awaited_once_with(self.player.create_recording_timer, self.c.tv.host, 90, 1, start, 30, self.c.guide.stations)
         run.return_value = {"deleted": True, "timer_id": 42}
         self.assertEqual(await player.async_delete_timer(42), {"deleted": True, "timer_id": 42})
         run.assert_awaited_with(self.player.delete_recording_timer, self.c.tv.host, 42)

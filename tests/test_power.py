@@ -331,7 +331,7 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         self.m.read_timers.assert_not_called()
         self.c.phase = "on"
         await self.c.refresh_cached_timers()
-        self.m.read_timers.assert_called_once_with(self.c.tv.host)
+        self.m.read_timers.assert_called_once_with(self.c.tv.host,self.c.guide.stations)
         self.c.schedule_cache.replace_timers.assert_awaited_once_with([{"timer_id":42}])
         await self.c.refresh_cached_timers()
         self.m.read_timers.assert_called_once()
@@ -353,7 +353,7 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         result = await self.c.program_recording(90,start,5,True,7,end)
         self.m.wake.assert_called_once_with(self.c.mac)
         self.m.get_epg_events.assert_called_once_with(self.c.tv.host,90,400,7900)
-        self.m.create_recording_timer.assert_called_once_with(self.c.tv.host,90,1,start,5)
+        self.m.create_recording_timer.assert_called_once_with(self.c.tv.host,90,1,start,5,self.c.guide.stations,7)
         self.c.tv.key.assert_called_once_with("off")
         self.assertEqual(result["power_result"],"standby")
 
@@ -370,7 +370,7 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
                     Mock(event_id=8,start_utc=4300,end_utc=4500)]
         self.m.get_epg_events.side_effect=epg
         await self.c.program_recording(90,start,5,True,7,end)
-        self.m.create_recording_timer.assert_called_once_with(self.c.tv.host,90,1,start,5)
+        self.m.create_recording_timer.assert_called_once_with(self.c.tv.host,90,1,start,5,self.c.guide.stations,7)
 
     async def test_record_wider_window_rejects_changed_identity_or_time(self):
         start,end = self._record_setup("on")

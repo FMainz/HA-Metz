@@ -46,6 +46,8 @@ const metzEpgProblem = error => {
     ['TV-Eingang nicht bestätigt','TV-Eingang wurde nicht bestätigt.'],
     ['Sender nicht in der TV-Senderliste gefunden','Sender nicht in der TV-Senderliste gefunden.'],
     ['Programmdaten haben sich geändert','Die Programmdaten haben sich geändert. Bitte aktualisieren.'],
+    ['Bereits ein Timer für diesen Zeitraum vorhanden','Für diesen Zeitraum ist bereits ein nicht eindeutig zuordenbarer Timer vorhanden. Bitte die Timerliste prüfen.'],
+    ['refers to a different station','Der Fernseher meldet einen Timer für einen anderen Sender. Bitte die Timerliste prüfen.'],
     ['Eine andere TV-Aktion läuft bereits','Eine andere TV-Aktion läuft bereits. Bitte warten.'],
     ['Choose valid TV stations','Bitte gültige Sender und einen Zeitraum von ein bis sieben Tagen wählen.'],
     ['Keine Antwort von Home Assistant','Keine Antwort von Home Assistant. Bitte warten und erneut versuchen.'],
@@ -135,10 +137,18 @@ class MetzEpgCard extends HTMLElement {
     return metzEpgStationId(station?.station_id)&&metzEpgEvent(event)&&this.playingStation===station.station_id && Date.parse(event.start)<=now && Date.parse(event.end)>now;
   }
   scheduledTimer(station,event) {
-    if(station?.channel_number==null||!metzEpgEvent(event))return null;
+    if(!metzEpgStationId(station?.station_id)||!metzEpgEvent(event))return null;
     const start=Date.parse(event.start), end=Date.parse(event.end);
+    const normalize=name=>typeof name==='string'?name.trim().toLowerCase():'';
     return metzEpgArray(this.data?.timers).find(t=>{
-      if(t?.channel_number!==station.channel_number)return false;
+      if(metzEpgStationId(t?.station_id)){
+        if(t.station_id!==station.station_id)return false;
+      }else if(normalize(t?.station_name)){
+        // The TV's raw programme number may refer to a different list/slot.
+        // Resolve a label only when the full catalogue makes it unambiguous.
+        const matching=metzEpgRows(this.data?.catalog).filter(s=>normalize(s.station_name)===normalize(t.station_name));
+        if(matching.length!==1||matching[0].station_id!==station.station_id)return false;
+      }else if(station.channel_number==null||t?.channel_number!==station.channel_number)return false;
       const a=Date.parse(t.start), b=Date.parse(t.end);
       if(!(b>start&&a<end)) return false;
       return (a===start&&b>=end&&b-end<60000) ||
