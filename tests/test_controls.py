@@ -166,6 +166,20 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.c.turn_on.await_count, 3)
         self.c.command.assert_awaited_once()
 
+    async def test_wake_buttons_unavailable_without_mac(self):
+        self.c.mac = None
+        self.c.turn_on = AsyncMock()
+        for phase in ("on", "off", "unknown", "turning_off"):
+            self.c.phase = phase
+            for action in ("wake", "tv_power"):
+                with self.subTest(phase=phase, action=action):
+                    button = self.button.MetzButton(self.c, action)
+                    self.assertFalse(button.available)
+                    with self.assertRaisesRegex(ValidationError, "wake_requires_mac"):
+                        await button.async_press()
+        self.c.turn_on.assert_not_awaited()
+        self.c.command.assert_not_awaited()
+
     async def test_status_button(self):
         self.c.phase = "off"
         button = self.button.MetzButton(self.c, "status")

@@ -403,6 +403,9 @@
     "no_stations": {
       "message": "Keine passende Senderliste. Lade die Seite neu oder verwende die Sender-ID."
     },
+    "wake_requires_mac": {
+      "message": "Zum Einschalten über das Netzwerk muss eine MAC-Adresse hinterlegt sein."
+    },
     "timer_station": {
       "message": "Sender-ID muss einem TV-Sender in der eingelesenen Senderliste entsprechen."
     }

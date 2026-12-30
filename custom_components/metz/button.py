@@ -2,7 +2,9 @@
 from homeassistant.components.button import ButtonEntity
 
 from homeassistant.const import EntityCategory
+from homeassistant.exceptions import ServiceValidationError
 
+from .const import DOMAIN
 from .entity import MetzEntity
 from .mecari import FUNCTION_NAMES, functions
 
@@ -65,12 +67,15 @@ class MetzButton(MetzEntity, ButtonEntity):
     @property
     def available(self):
         if self.action in ("tv_power", "wake"):
-            return self.coordinator.phase != "turning_on"
+            return bool(self.coordinator.mac) and self.coordinator.phase != "turning_on"
         return self.action == "status" or (
             super().available and self.coordinator.phase == "on"
         )
 
     async def async_press(self):
+        # A stale entity may still be called after its MAC was removed.
+        if self.action in ("tv_power", "wake") and not self.coordinator.mac:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="wake_requires_mac")
         if self.action == "tv_power":
             # For off or unknown states, turn_on sends a Wake-on-LAN packet.
             # During shutdown it queues the request. Ignore presses during startup.

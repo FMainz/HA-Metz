@@ -508,9 +508,13 @@ class Coordinator(DataUpdateCoordinator[Status]):
             return
         self._manual_epg_task = None
         if task.cancelled():
-            self._manual_epg_failed(cache, "EPG-Aktualisierung abgebrochen; TV-Zustand prüfen.")
-        elif task.exception() is not None or cache.manual_busy:
-            self._manual_epg_failed(cache, "EPG-Aktualisierung nicht abgeschlossen.")
+            if cache.manual_busy or cache.manual_status != "error":
+                self._manual_epg_failed(cache, "EPG-Aktualisierung abgebrochen; TV-Zustand prüfen.")
+        else:
+            error = task.exception()
+            # Preserve a specific failure already reported by the coroutine.
+            if cache.manual_busy or (error is not None and cache.manual_status != "error"):
+                self._manual_epg_failed(cache, "EPG-Aktualisierung nicht abgeschlossen.")
 
     def keep_epg_tv_on(self) -> None:
         if (self.schedule_cache and self.schedule_cache.manual_busy
@@ -576,7 +580,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
         station: int | None = None
         revision = self._control_revision
         problem: str | None = None
-        cancelled = False
+        interrupted = False
         try:
             # Always obtain a fresh status even if the dashboard was off/on
             # when clicked. The natural EPG standby can answer this as on.
@@ -623,7 +627,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                                           cache.days, self.guide.stations)
             await cache.refresh(self)
         except asyncio.CancelledError:
-            cancelled = True
+            interrupted = True
             raise
         except (HomeAssistantError, MetzError, OSError, ValueError) as exc:
             problem = str(exc)
@@ -631,14 +635,14 @@ class Coordinator(DataUpdateCoordinator[Status]):
             # Unexpected errors are not successful refreshes. Do not send a
             # cleanup power command when the state may be inconsistent.
             problem = str(exc) or "EPG-Aktualisierung nicht abgeschlossen."
-            cancelled = True
+            interrupted = True
             raise
         finally:
             restored = False
             try:
-                # Restore an owned wake after ordinary failures, but not when
-                # canceled or unloading: no new TV commands on cancellation.
-                if woke and not cancelled:
+                # Restore an owned wake after ordinary failures, but not
+                # after cancellation or an unexpected error.
+                if woke and not interrupted:
                     if self.phase == "off":
                         restored = True
                     elif self.phase == "on":
@@ -652,7 +656,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                     if not restored and not cache.manual_keep_on:
                         problem = (problem + ". " if problem else "") + "TV not automatically returned to standby; check its state"
             except asyncio.CancelledError:
-                cancelled = True
+                interrupted = True
                 raise
             except Exception as exc:
                 problem = str(exc) or "EPG-Aktualisierung nicht abgeschlossen."
@@ -661,7 +665,7 @@ class Coordinator(DataUpdateCoordinator[Status]):
                 # Even cancellation during standby restoration must release the
                 # UI busy flag. The done callback also covers pre-start cancel.
                 cache.manual_busy = False
-                if cancelled:
+                if interrupted:
                     self._manual_epg_failed(
                         cache, problem or "EPG-Aktualisierung abgebrochen; TV-Zustand prüfen.")
                 else:

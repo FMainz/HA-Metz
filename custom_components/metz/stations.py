@@ -19,7 +19,8 @@ def parse(data):
         return int.from_bytes(take(2), "little")
 
     def name():
-        return take(take(1)[0]).rstrip(b"\0").decode("latin-1")
+        length = take(1)[0]
+        return take(length).rstrip(b"\0").decode("latin-1")
 
     if take(2) != b"\x00\x05":
         raise ValueError("Unbekannte Dateiversion")

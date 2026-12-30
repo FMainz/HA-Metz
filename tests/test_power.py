@@ -617,6 +617,24 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cache.manual_status, "error")
         self.assertIsNotNone(cache.manual_message)
 
+    async def test_unexpected_manual_error_preserves_message_and_skips_standby(self):
+        cache = self._manual_cache("off")
+        cache.watched, cache.manual_busy, cache.refreshing = [90], False, False
+        self.c._wait_epg_phase = AsyncMock(side_effect=self._wait_simulated)
+        self.c._entry.async_create_background_task.side_effect = (
+            lambda hass, coro, name: asyncio.create_task(coro))
+        cache.refresh = AsyncMock(side_effect=TypeError("unerwarteter Testfehler"))
+        self.c.start_manual_epg_refresh(True)
+        with self.assertRaisesRegex(TypeError, "unerwarteter Testfehler"):
+            await self.c._manual_epg_task
+        await asyncio.sleep(0)
+        self.assertFalse(cache.manual_busy)
+        self.assertEqual(cache.manual_status, "error")
+        self.assertEqual(cache.manual_message, "unerwarteter Testfehler")
+        self.assertIsNone(self.c._manual_epg_task)
+        self.assertEqual(self.c.phase, "on")
+        self.c.tv.key.assert_not_called()
+
     async def test_manual_task_submission_failure_releases_busy(self):
         cache = self._manual_cache("on")
         cache.manual_busy, cache.refreshing = False, False

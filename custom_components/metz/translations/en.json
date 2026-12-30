@@ -403,6 +403,9 @@
     "no_stations": {
       "message": "No matching stations. Reload the page or enter a station ID."
     },
+    "wake_requires_mac": {
+      "message": "A MAC address must be configured to wake the TV over the network."
+    },
     "timer_station": {
       "message": "Station ID must identify a TV station in the loaded station list."
     }
