@@ -19,10 +19,12 @@ from .wol import wake
 from .screen import ScreenToggle
 from .services import update_choices
 
+_LOGGER = logging.getLogger(__name__)
+
 
 class Coordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry):
-        super().__init__(hass, logging.getLogger(__name__), name=DOMAIN,
+        super().__init__(hass, _LOGGER, name=DOMAIN,
                          config_entry=entry, update_interval=timedelta(seconds=15))
         self.tv = Client(entry.data["host"])
         self._entry = entry
@@ -578,7 +580,7 @@ class Coordinator(DataUpdateCoordinator):
                 self.shutdown = None
                 self.transition("unknown")
                 if check.pending:
-                    logging.getLogger(__name__).warning(
+                    _LOGGER.warning(
                         "Shutdown timed out, skipping pending Wake-on-LAN"
                     )
             # Wait 20 seconds after WoL before polling SOAP. The Topas took about 28 seconds to reply.

@@ -146,6 +146,18 @@ class PowerTest(unittest.IsolatedAsyncioTestCase):
         self.m.wake.assert_not_called()
         self.assertEqual(self.c.phase, "on")
 
+    async def test_shutdown_timeout_warns_and_discards_pending_wake(self):
+        self.m.ping.return_value = True
+        await self.c.command(self.c.tv.key, "off")
+        await self.c.turn_on()
+        with self.assertLogs(self.m._LOGGER, level="WARNING") as logs:
+            await self.tick(60)
+        self.assertEqual(len(logs.records), 1)
+        self.assertEqual(logs.records[0].getMessage(),
+                         "Shutdown timed out, skipping pending Wake-on-LAN")
+        self.assertIsNone(self.c.shutdown)
+        self.m.wake.assert_not_called()
+
     async def test_timeout(self):
         await self.c.turn_on()
         self.c.tv.status.side_effect = self.m.MetzError()
