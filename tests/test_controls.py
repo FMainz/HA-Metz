@@ -431,8 +431,14 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(field.available)
         await field.async_set_native_value(123.0)
         self.c.select_channel.assert_awaited_once_with("123")
-        with self.assertRaises(ValueError):
-            await field.async_set_native_value(1.5)
+        for value in (None, True, False, float("nan"), float("inf"),
+                      -float("inf"), 1.5, 0, -1, 10000, 10**400, "bad"):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                await field.async_set_native_value(value)
+        self.c.select_channel.assert_awaited_once_with("123")
+        for value in (1, 9999.0):
+            await field.async_set_native_value(value)
+        self.assertEqual(self.c.select_channel.await_args_list[-1].args, ("9999",))
         self.c.tuner_active = False
         self.assertFalse(field.available)
 
@@ -459,6 +465,30 @@ class ControlsTest(unittest.IsolatedAsyncioTestCase):
         self.c.phase = "off"
         await remote.async_turn_on()
         self.assertIs(remote.is_on, False)
+
+    async def test_remote_none_defaults_and_zero_delay(self):
+        remote = self.remote.MetzRemote(self.c)
+        with patch.object(self.remote.asyncio, "sleep", new_callable=AsyncMock) as sleep:
+            await remote.async_send_command(["menu", "ok"], num_repeats=None, delay_secs=None)
+            self.assertEqual([c.args[1] for c in self.c.command.await_args_list], ["menu", "ok"])
+            sleep.assert_awaited_once_with(0.4)
+            self.c.command.reset_mock()
+            sleep.reset_mock()
+            await remote.async_send_command("ok", num_repeats=2, delay_secs=0)
+            self.assertEqual(self.c.command.await_count, 2)
+            sleep.assert_awaited_once_with(0)
+
+    async def test_remote_invalid_parameters_do_not_send_keys(self):
+        remote = self.remote.MetzRemote(self.c)
+        for kwargs in ({"num_repeats": True}, {"num_repeats": 0},
+                       {"num_repeats": 1.5}, {"delay_secs": float("nan")},
+                       {"delay_secs": float("inf")}, {"delay_secs": -1},
+                       {"delay_secs": "bad"}, {"delay_secs": False},
+                       {"delay_secs": 10**400}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValidationError):
+                await remote.async_send_command("ok", **kwargs)
+        self.c.command.assert_not_awaited()
+        self.c.async_request_refresh.assert_not_awaited()
 
     def test_remote_enabled_by_default(self):
         self.assertIs(self.remote.MetzRemote._attr_entity_registry_enabled_default, True)

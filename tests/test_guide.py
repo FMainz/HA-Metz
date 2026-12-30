@@ -55,6 +55,32 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(result["timer"]["timer_id"], 123)
         self.api.create_timer.assert_called_once()
 
+    def test_create_unknown_programme_blocks_ambiguous_duplicate(self):
+        timer = self.m.mecari.TimerEntry(123, 42, 2000, 2300, 1, "", bytes(8), "Test", "")
+        self.api.get_timers.return_value = [timer]
+        with self.assertRaisesRegex(ValueError, "Programmnummer.*unbekannt"):
+            self.m.guide.create_recording_timer("tv", 90, None, "1970-01-01T00:33:20Z", 5)
+        self.api.create_timer.assert_not_called()
+
+    def test_create_unknown_programme_without_duplicate(self):
+        older = self.m.mecari.TimerEntry(123, 42, 1800, 2100, 1, "", bytes(8), "Other", "")
+        timer = older._replace(timer_id=124, start=2000, end=2300, program=3)
+        self.api.get_timers.side_effect = [[older], [older, timer]]
+        self.api.create_timer.return_value = 124
+        result = self.m.guide.create_recording_timer("tv", 90, None, "1970-01-01T00:33:20Z", 5)
+        self.assertTrue(result["created"])
+        self.assertEqual(result["timer"]["timer_id"], 124)
+        self.api.create_timer.assert_called_once_with("tv", 90, 2000, 5)
+
+    def test_create_known_different_programme_with_same_time(self):
+        other = self.m.mecari.TimerEntry(123, 42, 2000, 2300, 1, "", bytes(8), "Other", "")
+        timer = other._replace(timer_id=124, program=2)
+        self.api.get_timers.side_effect = [[other], [other, timer]]
+        self.api.create_timer.return_value = 124
+        result = self.m.guide.create_recording_timer("tv", 61, 2, "1970-01-01T00:33:20Z", 5)
+        self.assertTrue(result["created"])
+        self.api.create_timer.assert_called_once_with("tv", 61, 2000, 5)
+
     def test_create_recording_timer_invalid_before_io(self):
         for sid, start, duration in (
             (0, "1970-01-01T00:33:20+00:00", 5),

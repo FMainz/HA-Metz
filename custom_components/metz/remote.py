@@ -1,5 +1,6 @@
 """Remote key sequences."""
 import asyncio
+from math import isfinite
 from homeassistant.components.remote import RemoteEntity
 from homeassistant.exceptions import ServiceValidationError
 from .client import KEYS
@@ -35,11 +36,24 @@ class MetzRemote(MetzEntity, RemoteEntity):
         for key in keys:
             if key not in KEYS:
                 raise ServiceValidationError(f"Unknown Metz key: {key}")
+        repeats = kwargs.get("num_repeats")
+        repeats = 1 if repeats is None else repeats
+        delay = kwargs.get("delay_secs")
+        delay = 0.4 if delay is None else delay
+        # Reject invalid parameters before the first key can reach the TV.
+        if type(repeats) is not int or repeats < 1:
+            raise ServiceValidationError("Number of repeats must be a positive integer")
+        try:
+            valid_delay = type(delay) in (int, float) and delay >= 0 and isfinite(delay)
+        except OverflowError:
+            valid_delay = False
+        if not valid_delay:
+            raise ServiceValidationError("Delay must be a finite nonnegative number")
         first = True
-        for _ in range(kwargs.get("num_repeats", 1)):
+        for _ in range(repeats):
             for key in keys:
                 if not first:
-                    await asyncio.sleep(kwargs.get("delay_secs", 0.4))
+                    await asyncio.sleep(delay)
                 await self.press(key)
                 first = False
         await self.coordinator.async_request_refresh()

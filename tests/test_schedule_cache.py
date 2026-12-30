@@ -135,6 +135,83 @@ class ScheduleCacheTest(unittest.IsolatedAsyncioTestCase):
         await restored.replace_timers([])
         self.assertEqual(restored.snapshot({})["timers"], [])
 
+    async def test_corrupted_persisted_cache_keeps_valid_rows_and_recovers(self):
+        utc = self.cache_module["_utc"]
+
+        def event(uid, start, end):
+            return {"event_id": uid, "title": f"Event {uid}",
+                    "start_epoch": start, "end_epoch": end,
+                    "start": utc(start), "end": utc(end)}
+
+        recent = event(1, self.now-1200, self.now-300)
+        future = event(2, self.now+600, self.now+1800)
+        # ISO strings can be restored unambiguously from native epochs.
+        future["end"] = ["broken"]
+        good_timer = {"timer_id": 42, "event_id": 2, "channel_number": 1,
+                      "start": utc(self.now+600), "end": utc(self.now+1800)}
+        self.store.async_load.return_value = {
+            "watched": [90, 61, 90, False, "99", 99999],
+            "days": 3,
+            "catalog": [
+                None, {"station_id": "bad"},
+                {"station_id": 90, "station_name": "Erste", "channel_number": 1},
+                {"station_id": 61, "station_name": "ZDF", "channel_number": 2},
+                {"station_id": 42, "station_name": ["bad"], "channel_number": "bad"},
+            ],
+            "rows": {
+                "90": {"station_id": "bad", "channel_number": {},
+                       "sampled_at_epoch": "broken", "sampled_at": {},
+                       "status": "ok",
+                       "events": [recent, future, None, {},
+                                  {**future, "event_id": True},
+                                  {**future, "end_epoch": float("inf")},
+                                  {**future, "start_epoch": future["end_epoch"]},
+                                  {**future, "start_epoch": "broken"}]},
+                "61": {"events": {"not": "a list"}, "sampled_at_epoch": self.now+100,
+                       "status": "ok"},
+            },
+            "timers": [good_timer, {}, None, {**good_timer, "timer_id": True},
+                       {**good_timer, "end": []},
+                       {**good_timer, "start": utc(self.now+1800)}],
+            "timer_sampled_at": "bad",
+        }
+        await self.cache.load()
+        snapshot = self.cache.snapshot({})
+        first, second = snapshot["stations"]
+        self.assertEqual(snapshot["station_ids"], [90, 61])
+        self.assertEqual(first["channel_number"], 1)
+        self.assertEqual(first["station_name"], "Erste")
+        self.assertEqual(first["station_id"], 90)
+        self.assertEqual([row["event_id"] for row in first["events"]], [1, 2])
+        self.assertEqual(first["events"][1]["end"], utc(future["end_epoch"]))
+        self.assertTrue(first["stale"])
+        self.assertNotIn("sampled_at_epoch", first)
+        self.assertEqual(second["events"], [])
+        self.assertTrue(second["stale"])
+        self.assertEqual([t["timer_id"] for t in snapshot["timers"]], [42])
+        self.assertIsNone(snapshot["timer_sampled_at"])
+        self.store.async_save.assert_not_awaited()
+
+        # Refresh after malformed storage must succeed; recent valid entries
+        # survive a successful update on the same station.
+        new = event(3, self.now, self.now+3600)
+        with patch.dict(self.cache_module, {"read_schedule": Mock(return_value=[new])}):
+            await self.cache.refresh(self.c)
+        first, second = self.cache.snapshot(self.stations)["stations"]
+        self.assertEqual([row["event_id"] for row in first["events"]], [1, 3])
+        self.assertEqual([row["event_id"] for row in second["events"]], [3])
+        self.assertFalse(first["stale"])
+        self.assertFalse(second["stale"])
+
+    async def test_corrupted_timer_list_is_unknown_not_confirmed_empty(self):
+        self.store.async_load.return_value = {"timers": [{"timer_id": 42}]}
+        await self.cache.load()
+        self.assertIsNone(self.cache.snapshot({})["timers"])
+        self.store.async_load.return_value = {"timers": []}
+        restored = self.m.ScheduleCache(self.store)
+        await restored.load()
+        self.assertEqual(restored.snapshot({})["timers"], [])
+
     async def test_invalid_selection(self):
         for ids,days in (([289],3),([999],3),([90],0),([90],8),([90, False],3)):
             with self.assertRaises(ValueError):

@@ -49,6 +49,89 @@ def read_schedule(host, uid, start, days):
     return rows
 
 
+def _valid_int(value, minimum, maximum):
+    """JSON booleans are not numeric protocol values."""
+    return type(value) is int and minimum <= value <= maximum
+
+
+def _station_metadata(row, uid):
+    """Keep useful metadata, but never shadow good catalog values with bad types."""
+    result = {"station_id": uid}
+    if isinstance(row.get("station_name"), str):
+        result["station_name"] = row["station_name"]
+    if row.get("channel_number") is not None:
+        if _valid_int(row["channel_number"], 1, 9999):
+            result["channel_number"] = row["channel_number"]
+    elif "channel_number" in row:
+        result["channel_number"] = None
+    return result
+
+
+def _load_event(event):
+    """Validate the native epoch window; regenerate its redundant UTC strings."""
+    if not isinstance(event, dict):
+        return None
+    start, end = event.get("start_epoch"), event.get("end_epoch")
+    if not (_valid_int(start, 0, 0xFFFFFFFF)
+            and _valid_int(end, 0, 0xFFFFFFFF) and start < end
+            and _valid_int(event.get("event_id"), 0, 65535)):
+        return None
+    result = {"event_id": event["event_id"], "start_epoch": start,
+              "end_epoch": end, "start": _utc(start), "end": _utc(end)}
+    # Text can be absent in older caches. Never coerce malformed structures.
+    for key, limit in (("title", 300), ("short", 600), ("long", 2000)):
+        value = event.get(key)
+        result[key] = value[:limit] if isinstance(value, str) else ""
+    return result
+
+
+def _load_station(row, uid, now):
+    result = _station_metadata(row, uid)
+    raw_events = row.get("events", [])
+    events = []
+    if isinstance(raw_events, list):
+        events = [event for raw in raw_events if (event := _load_event(raw)) is not None]
+        result["events"] = events
+    # If some programmes are malformed, preserve the good ones but mark the
+    # row stale until a successful TV refresh has confirmed it again.
+    incomplete = not isinstance(raw_events, list) or len(events) != len(raw_events)
+    status = row.get("status")
+    if incomplete:
+        result["status"] = "unavailable"
+    elif isinstance(status, str) and status in ("ok", "empty", "unavailable"):
+        result["status"] = status
+    sampled = row.get("sampled_at_epoch")
+    if _valid_int(sampled, 0, now):
+        result.update(sampled_at_epoch=sampled, sampled_at=_utc(sampled))
+    try:
+        last_attempt = _timer_start(row.get("last_attempt"))
+    except ValueError:
+        pass
+    else:
+        if 0 <= last_attempt <= now:
+            result["last_attempt"] = _utc(last_attempt)
+    return result
+
+
+def _load_timer(timer):
+    if not (isinstance(timer, dict)
+            and _valid_int(timer.get("timer_id"), 1, 0xFFFFFFFF)
+            and _valid_int(timer.get("channel_number"), 0, 65535)
+            and _valid_int(timer.get("event_id"), 0, 65535)):
+        return None
+    try:
+        start, end = _timer_start(timer.get("start")), _timer_start(timer.get("end"))
+    except ValueError:
+        return None
+    if not 0 <= start < end <= 0xFFFFFFFF:
+        return None
+    result = {key: timer[key] for key in ("timer_id", "channel_number", "event_id")}
+    result.update(start=_utc(start), end=_utc(end))
+    for key in ("title", "short"):
+        result[key] = timer[key] if isinstance(timer.get(key), str) else ""
+    return result
+
+
 class ScheduleCache:
     def __init__(self, store):
         self.store = store
@@ -88,19 +171,30 @@ class ScheduleCache:
         days = data.get("days")
         if type(days) is int and 1 <= days <= MAX_DAYS:
             self.days = days
+        now = int(time())
         catalog = data.get("catalog")
         if isinstance(catalog, list):
-            self.catalog = [row for row in catalog if isinstance(row, dict)
-                            and type(row.get("station_id")) is int
-                            and 1 <= row["station_id"] <= 65535]
+            self.catalog = [_station_metadata(row, row["station_id"])
+                            for row in catalog if isinstance(row, dict)
+                            and _valid_int(row.get("station_id"), 1, 65535)]
         timers = data.get("timers")
         if isinstance(timers, list):
-            self.timers = [row for row in timers if isinstance(row, dict)
-                           and type(row.get("timer_id")) is int]
-            self.timer_sampled_at = data.get("timer_sampled_at")
+            valid_timers = [timer for raw in timers if (timer := _load_timer(raw)) is not None]
+            # An entirely malformed nonempty list is unknown, not a confirmed
+            # empty list. Preserve independently valid timers in a mixed list.
+            self.timers = valid_timers if valid_timers or not timers else None
+            if len(valid_timers) == len(timers):
+                try:
+                    sampled = _timer_start(data.get("timer_sampled_at"))
+                except ValueError:
+                    pass
+                else:
+                    if 0 <= sampled <= now:
+                        self.timer_sampled_at = _utc(sampled)
         rows = data.get("rows", {})
         if isinstance(rows, dict):
-            self.rows = {str(uid): rows[str(uid)] for uid in self.watched
+            self.rows = {str(uid): _load_station(rows[str(uid)], uid, now)
+                         for uid in self.watched
                          if isinstance(rows.get(str(uid)), dict)}
 
     async def _save(self):

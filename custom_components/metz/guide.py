@@ -209,10 +209,17 @@ def create_recording_timer(host: str, station_id: int, channel_number: int | Non
         raise ValueError("A valid TV station, future start and positive duration are required")
     end = start_epoch + duration_minutes * 60
     before = mecari.get_timers(host)
-    # Avoid an exact duplicate when the first-list programme number is known.
-    if channel_number is not None:
-        match = next((t for t in before if t.program == channel_number
-                      and t.start == start_epoch and t.end == end), None)
+    # The timer list reports programme numbers, not unique station IDs.
+    # An unlisted station can still be recorded, but if the same time window
+    # already exists and its station cannot be compared, do not risk a duplicate.
+    same_window = [t for t in before if t.start == start_epoch and t.end == end]
+    if channel_number is None:
+        if same_window:
+            raise ValueError("Bereits ein Timer für diesen Zeitraum vorhanden. "
+                             "Die Programmnummer des Senders ist unbekannt; "
+                             "bitte die Timerliste prüfen.")
+    else:
+        match = next((t for t in same_window if t.program == channel_number), None)
         if match:
             return {"created": False, "timer": _timer_data(match, time()),
                     "timers": [_timer_data(t, time()) for t in before]}

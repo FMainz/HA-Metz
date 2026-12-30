@@ -30,6 +30,11 @@ class ChannelNumber(MetzEntity, NumberEntity):
         return super().available and self.coordinator.tuner_active
 
     async def async_set_native_value(self, value):
-        if not float(value).is_integer():
-            raise ServiceValidationError("Enter a whole channel number")
-        await self.coordinator.select_channel(str(int(value)))
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ServiceValidationError("Enter a whole channel number from 1 to 9999") from exc
+        if (isinstance(value, bool) or not number.is_integer()
+                or not self._attr_native_min_value <= number <= self._attr_native_max_value):
+            raise ServiceValidationError("Enter a whole channel number from 1 to 9999")
+        await self.coordinator.select_channel(str(int(number)))
