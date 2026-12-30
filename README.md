@@ -30,6 +30,10 @@ Beta.2 verbessert vor allem die Robustheit und Wartbarkeit der Integration. Die 
 
 Die Programmierung und vollständige Ausführung einer Aufnahme aus Standby wurde auf dem Topas 65TY91 mit Version V2.33A bestätigt. Der Bildschirm bleibt bei einer solchen Aufnahme dunkel. Andere Modelle und WLAN/Wake-on-WLAN sind noch nicht verifiziert. Erinnerungen und eine separate Timerverwaltung in der Karte sind noch nicht enthalten.
 
+## Aufnahmearchiv (experimentell)
+
+Die Archivabfrage über UPnP ist zunächst nur im lokalen Konsolentool vorgesehen. Dafür muss am Metz Classic mit PVR-Festplatte unter **Menü → Netzwerk → Lokale Dienste → Media Server** der Server aktiviert sein. Die Aufnahmen werden im Heimnetz freigegeben. Das Konsolentool prüft mit `archivstatus` lesend, ob der UPnP-Mediadienst erreichbar ist; `archiv` zeigt seine Verzeichnisse als Metadaten an, `aufnahmen` listet gezielt die Inhalte der erkannten MetzPVR-Ordner mit Datum, Titel und Dauer. Kein Live-TV und keine Medien werden heruntergeladen oder verändert. Eine spätere HA-Archivfunktion soll erst nach erfolgreicher Verfügbarkeitsprüfung angeboten werden.
+
 ## Fernbedienung ins Dashboard einfügen
 
 Das Layout der Fernbedienungskarte wurde von ChatGPT erstellt.

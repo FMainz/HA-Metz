@@ -15,6 +15,10 @@ import mecari as native
 from mecari import FUNCTION_NAMES, UNCONFIRMED, functions
 from wol import normalize_mac, wake
 from stations import parse as parse_stations
+if __package__:
+    from .metz_archive import ArchiveError, browse, discover_directory, list_recordings
+else:
+    from metz_archive import ArchiveError, browse, discover_directory, list_recordings
 
 HELP = """status       Quellen anzeigen (* = aktiv), komplette SOAP-Rohantwort
 hdmi 1       HDMI-Port direkt wählen (Test, Portnummer 1–6)
@@ -26,6 +30,9 @@ sender       Sender-ID des Hauptbilds abfragen (Diagnose, bis 15 s)
 sender 61    Hauptbild per Sender-ID wechseln (kein Programmplatz)
 senderliste  Senderliste vom TV als lokale .mst50-Datei exportieren
 timer        Vorhandene Timer nur auslesen
+archivstatus UPnP Media Server / ContentDirectory prüfen (nur lesen)
+archiv [ID]  UPnP-Archivverzeichnis nur lesend auflisten (Standard: Wurzel 0)
+aufnahmen    Vorhandene Aufnahmen im MetzPVR-Archiv als Titelliste lesen
 timeranlegen <Sender-ID> <+Minuten|ISO-Zeit mit Offset> <Dauer in Minuten>
              Experiment: zukünftigen Timer nach Bestätigung anlegen
 timerloeschen <Timer-ID>  Experiment: ausgewählten zukünftigen Timer nach Bestätigung löschen
@@ -294,6 +301,28 @@ def command(tv, mac, line):
         if len(cmd) != 2 or not (cmd[1].isascii() and cmd[1].isdecimal()):
             raise ValueError("Verwendung: timerloeschen <Timer-ID>")
         delete_test_timer(tv.host, int(cmd[1]))
+    elif cmd == ["aufnahmen"]:
+        directory = discover_directory(tv.host)
+        recordings = list_recordings(tv.host, directory)
+        print(f"{len(recordings)} Aufnahmen im MetzPVR-Archiv")
+        for folder, entry in recordings:
+            date = entry.date.replace("T", " ", 1) if entry.date else "–"
+            print(f"{date} · {entry.duration or '–'} · {entry.title} ({folder})")
+    elif cmd == ["archivstatus"]:
+        directory = discover_directory(tv.host)
+        print("Media Server verfügbar:", directory.service_type)
+    elif cmd[0] == "archiv":
+        if len(cmd) > 2:
+            raise ValueError("Verwendung: archiv [ID]")
+        directory = discover_directory(tv.host)
+        # Object IDs are case-sensitive and taken from the original argument.
+        object_id = line.split(maxsplit=1)[1] if len(cmd) == 2 else "0"
+        entries = browse(tv.host, directory, object_id)
+        print(f"{len(entries)} Einträge in Archiv-ID {object_id}")
+        for entry in entries:
+            prefix = "Ordner" if entry.kind == "container" else "Datei"
+            extra = " · ".join(value for value in (entry.date, entry.duration) if value)
+            print(f"{prefix} [{entry.object_id}]: {entry.title}" + (f" · {extra}" if extra else ""))
     elif cmd == ["timer"]:
         timers = native.get_timers(tv.host, trace=print)
         if not timers:
@@ -303,6 +332,8 @@ def command(tv, mac, line):
             end = datetime.fromtimestamp(timer.end)
             print(f"Timer {timer.timer_id} · {start:%d.%m.%Y %H:%M} bis {end:%d.%m.%Y %H:%M}"
                   f" · Programm {timer.program} · Event-ID {timer.event_id}")
+            if timer.logo:
+                print(f"  Sender: {timer.logo} (vom TV gemeldet)")
             print(f"  {timer.title or '–'}" + (f" – {timer.short}" if timer.short else ""))
     elif cmd == ["senderliste"]:
         export_stations(tv.host)
@@ -393,7 +424,7 @@ def main():
             if line.lower() == "q":
                 break
             command(tv, args.mac, line)
-        except (MetzError, OSError, ValueError) as exc:
+        except (MetzError, ArchiveError, OSError, ValueError) as exc:
             print("Fehler:", exc)
         except (KeyboardInterrupt, EOFError):
             print()
