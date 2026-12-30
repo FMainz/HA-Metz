@@ -189,9 +189,9 @@ if(location.hash==='#test'){
       allRows.push({...allRows[0],...extra});
     }
     await card.load();
-    check(find('settings').textContent.includes('▾'),'Auswahl aufklappen erkennbar');
+    check(find('settings').querySelector('.settings-icon')?.textContent.includes('⚙')&&find('settings').getAttribute('aria-expanded')==='false','Einstellungen am Zahnrad erkennbar');
     find('settings').click();
-    check(find('settings').textContent.includes('▴')&&find('settings').getAttribute('aria-expanded')==='true','Auswahl einklappen erkennbar');
+    check(find('settings').querySelector('.settings-icon')?.textContent.includes('⚙')&&find('settings').getAttribute('aria-expanded')==='true','Geöffnete Einstellungen erkennbar');
     const firstN=card.shadowRoot.querySelector('#preset-stations');
     firstN.value=15;find('select-first').click();
     check(card.draft.length===15&&card.draft[14]===104,'Erste 15 Sender auswählen');

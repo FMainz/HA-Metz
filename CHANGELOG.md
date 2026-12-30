@@ -7,7 +7,7 @@
 - Abbruch und Entladen bei laufenden TV-Befehlen abgesichert: begonnene Schreibvorgänge werden nicht wiederholt, Status und Sperren werden zuverlässig bereinigt; automatische und manuelle EPG-Aktualisierungen bleiben getrennt.
 - SOAP-Antworten und Eingaben robuster geprüft; beschädigte EPG-Cache-Einträge werden aussortiert, gültige Daten bleiben erhalten. Kanalnummern, Wiederholungen und Verzögerungen werden validiert. Bei unklarer Zuordnung eines bereits vorhandenen Timers wird keine mögliche Doppelaufnahme programmiert.
 - Beide Karten schützen vor Aktionen bei fehlenden Entitäten oder unklarem TV-Zustand. Veraltete oder ungültige EPG-Auswahlen werden verworfen. Bestätigungen für Aufnahme und Einschalten erfolgen jetzt direkt in der EPG-Karte statt über Browser-Popups; separate Status- und Fehlermeldungen.
-- Regelmäßige EPG-Cache-Abrufe bewahren die Scrollposition des Dashboards; unveränderte Karteninhalte werden nicht neu aufgebaut.
+- Regelmäßige EPG-Cache-Abrufe bewahren die Scrollposition des Dashboards; unveränderte Karteninhalte werden nicht neu aufgebaut. Ein Zahnrad kennzeichnet die Sender- und Vorschau-Einstellungen.
 - Wake-on-LAN-Buttons bei fehlender MAC-Adresse gesperrt; kleinere Korrekturen an Parser, Beschriftungen und CSS.
 - Die Korrekturen aus der ersten Review-Priorität wurden am Topas mit beiden Karten getestet. Weitere Geräte und Wake-on-WLAN bleiben Gegenstand des Beta-Tests.
 

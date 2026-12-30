@@ -400,6 +400,7 @@ class MetzEpgCard extends HTMLElement {
       :host{display:block;color:var(--primary-text-color,#182831);font:500 14px/1.35 system-ui}
       ha-card{display:block;padding:16px;background:var(--card-background-color,#fff);border-radius:16px}
       header{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+      .settings-icon{font-size:1.2em;line-height:1;vertical-align:-.05em}
       h2{margin:0;font-size:19px}small,.sub{color:var(--secondary-text-color,#666)}
       .toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}
       button,select{font:inherit;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);
@@ -458,7 +459,7 @@ class MetzEpgCard extends HTMLElement {
       .record,.timer-mark{color:var(--error-color,#b92d2d);font-weight:650}
       </style><ha-card>
         <header><h2>${metzEpgEsc(this.cfg.title || 'Metz Programmübersicht')}</h2>
-          <button data-act="settings" aria-expanded="${this.settings}" title="${this.settings?'Senderauswahl einklappen':'Senderauswahl aufklappen'}">Sender · ${metzEpgArray(data?.station_ids).length} <span aria-hidden="true">${this.settings?'▴':'▾'}</span></button></header>
+          <button data-act="settings" aria-expanded="${this.settings}" title="${this.settings?'Sender- und Vorschau-Einstellungen schließen':'Sender- und Vorschau-Einstellungen öffnen'}"><span class="settings-icon" aria-hidden="true">⚙︎</span> Sender · ${metzEpgArray(data?.station_ids).length}</button></header>
         <div class="status sub">${metzEpgEsc(status)}
         ${data?.manual_status==='error'?` · <span title="${metzEpgEsc(data.manual_message)}">${metzEpgEsc(metzEpgProblem(data.manual_message))}</span>`:''}
         ${data?.manual_busy&&data?.manual_initial_power==='off'&&data?.manual_status!=='returning'?` <button data-act="keep-on" ${this.keepingTVOn||!this.canKeepOn?'disabled':''}>TV anlassen</button>`:''}</div>
