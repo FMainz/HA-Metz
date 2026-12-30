@@ -11,14 +11,27 @@
         "data_description": {
           "mac": "Nur nötig, wenn du den Fernseher über Home Assistant einschalten möchtest. Du findest die MAC-Adresse unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**.\n\nAktiviere dafür am Fernseher **Wake On LAN** unter **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**."
         }
+      },
+      "reconfigure": {
+        "title": "Metz Classic neu konfigurieren",
+        "description": "Schalte denselben Fernseher ein und gib seine aktuelle IPv4-Adresse ein. Ändere oder entferne bei Bedarf die MAC-Adresse. Entitäten und Geräteeinstellungen bleiben erhalten.",
+        "data": {
+          "host": "IPv4-Adresse",
+          "mac": "MAC-Adresse des LAN-Anschlusses"
+        },
+        "data_description": {
+          "mac": "Nur nötig, wenn du den Fernseher über Home Assistant einschalten möchtest. Du findest die MAC-Adresse unter **TV-Menü → Netzwerk → Verbindung → Netzwerkparameter**.\n\nAktiviere dafür am Fernseher **Wake On LAN** unter **Home → Menü → Netzwerk → Lokale Geräte → Wake On LAN Geräte**."
+        }
       }
     },
     "error": {
       "invalid_ip": "Ungültige IPv4-Adresse.",
       "cannot_connect": "Keine gültige Antwort vom Metz-Fernseher.",
-      "invalid_mac": "Ungültige MAC-Adresse."
+      "invalid_mac": "Ungültige MAC-Adresse.",
+      "already_configured": "Diese Adresse wird bereits von einem anderen Metz-Fernseher verwendet."
     },
     "abort": {
+      "reconfigure_successful": "Der Fernseher wurde neu konfiguriert.",
       "already_configured": "Diese Adresse ist bereits eingerichtet."
     }
   },

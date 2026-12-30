@@ -14,7 +14,7 @@ class MetzInput(SourceEntity, SelectEntity):
 
     def __init__(self, coordinator):
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.tv.host}_input"
+        self._attr_unique_id = f"{self._attr_unique_id}_input"
 
     @property
     def available(self):

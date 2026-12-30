@@ -23,7 +23,7 @@ class ChannelNumber(MetzEntity, NumberEntity):
 
     def __init__(self, coordinator):
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.tv.host}_channel"
+        self._attr_unique_id = f"{self._attr_unique_id}_channel"
 
     @property
     def available(self):

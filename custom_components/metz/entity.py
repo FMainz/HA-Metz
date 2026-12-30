@@ -9,9 +9,10 @@ class MetzEntity(CoordinatorEntity):
     def __init__(self, coordinator):
         super().__init__(coordinator)
         host = coordinator.tv.host
-        self._attr_unique_id = host
+        identity = coordinator._entry.data.get("identity", host)
+        self._attr_unique_id = identity
         self._attr_device_info = {
-            "identifiers": {(DOMAIN, host)}, "manufacturer": "Metz",
+            "identifiers": {(DOMAIN, identity)}, "manufacturer": "Metz",
             "name": f"Metz Classic {host}",
         }
 

@@ -45,7 +45,7 @@ class MetzButton(MetzEntity, ButtonEntity):
         self._ids = None
         if action == "functions":
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        self._attr_unique_id = f"{coordinator.tv.host}_{action}"
+        self._attr_unique_id = f"{self._attr_unique_id}_{action}"
         self._attr_translation_key = f"function_{action}"
 
     @property

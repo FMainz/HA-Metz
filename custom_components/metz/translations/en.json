@@ -11,14 +11,27 @@
         "data_description": {
           "mac": "Only needed to turn on the TV from Home Assistant. Find the MAC address under **TV menu → Network → Connection → Network parameters**.\n\nEnable **Wake On LAN** on the TV under **Home → Menu → Network → Local devices → Wake On LAN devices**."
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Metz Classic",
+        "description": "Turn on the same TV and enter its current IPv4 address. Change or remove the MAC address if needed. Entities and device settings are retained.",
+        "data": {
+          "host": "IPv4 address",
+          "mac": "Ethernet MAC address"
+        },
+        "data_description": {
+          "mac": "Only needed to turn on the TV from Home Assistant. Find the MAC address under **TV menu → Network → Connection → Network parameters**.\n\nEnable **Wake On LAN** on the TV under **Home → Menu → Network → Local devices → Wake On LAN devices**."
+        }
       }
     },
     "error": {
       "invalid_ip": "Invalid IPv4 address.",
       "cannot_connect": "No valid response from the Metz TV.",
-      "invalid_mac": "Invalid MAC address."
+      "invalid_mac": "Invalid MAC address.",
+      "already_configured": "This address is already used by another Metz TV."
     },
     "abort": {
+      "reconfigure_successful": "The television has been reconfigured.",
       "already_configured": "This address is already configured."
     }
   },
