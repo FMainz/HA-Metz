@@ -1,13 +1,14 @@
 {
   "domain": "metz",
-  "after_dependencies": ["frontend"],
   "name": "Metz Classic",
+  "after_dependencies": ["frontend"],
   "codeowners": [
     "@FMainz"
   ],
   "config_flow": true,
   "documentation": "https://github.com/FMainz/HA-Metz",
+  "integration_type": "device",
   "iot_class": "local_polling",
-  "version": "0.3.0-beta.1",
-  "issue_tracker": "https://github.com/FMainz/HA-Metz/issues"
+  "issue_tracker": "https://github.com/FMainz/HA-Metz/issues",
+  "version": "0.3.0-beta.1"
 }
