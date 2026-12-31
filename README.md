@@ -24,9 +24,11 @@ Am Topas findest du die MAC-Adresse unter **TV-Menü → Netzwerk → Verbindung
 
 ## Beta-Version ausprobieren
 
-Die [Releases](https://github.com/FMainz/HA-Metz/releases) enthalten die Vorabversion 0.3.0-beta.2. Die stabile Version 0.2.0 bleibt verfügbar. In HACS bei der Integration die Vorabversion auswählen oder das ZIP-Paket nach der manuellen Installationsanleitung installieren. Vor dem Update eine Sicherung anlegen. Nach dem Neustart das Dashboard neu laden und die Karte **Metz Programmübersicht** hinzufügen.
+Die [Releases](https://github.com/FMainz/HA-Metz/releases) enthalten die Vorabversion 0.3.0-beta.3. Die stabile Version 0.2.0 bleibt verfügbar. In HACS bei der Integration die Vorabversion auswählen oder das ZIP-Paket nach der manuellen Installationsanleitung installieren. Vor dem Update eine Sicherung anlegen. Nach dem Neustart das Dashboard neu laden und die Karte **Metz Programmübersicht** hinzufügen.
 
 Beta.2 verbessert vor allem die Robustheit und Wartbarkeit der Integration. Die EPG-Karte behält auch bei langen Senderlisten ihre Scrollposition; das Zahnrad öffnet die Sender- und Vorschau-Einstellungen. Neu sind auch ein Bestätigungsdialog direkt in der EPG-Karte und die Möglichkeit, die IP- oder MAC-Adresse desselben Fernsehers ohne neue Entitäten zu [ändern](HANDBUCH.md#ip--oder-mac-adresse-ändern-ab-v030-beta2). Die Rekonfiguration wurde automatisiert getestet; ein Praxistest mit geänderter Adresse steht noch aus.
+
+Beta.3 verbessert die Erkennung bereits programmierter Aufnahmen auch bei abweichenden Programmplatznummern, die Prüfung kurzer EPG-Sendungen und die Scrollposition bei verzögerten Dashboard-Layoutänderungen. Die beiden Karten, die Timer-Markierungen und die Doppelaufnahmesperre wurden am Topas erfolgreich getestet.
 
 Die Programmierung und vollständige Ausführung einer Aufnahme aus Standby wurde auf dem Topas 65TY91 mit Version V2.33A bestätigt. Der Bildschirm bleibt bei einer solchen Aufnahme dunkel. Andere Modelle und WLAN/Wake-on-WLAN sind noch nicht verifiziert. Erinnerungen und eine separate Timerverwaltung in der Karte sind noch nicht enthalten.
 

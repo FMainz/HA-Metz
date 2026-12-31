@@ -1,6 +1,6 @@
 # Versionsverlauf
 
-## 0.3.0-beta.3 (Teststand)
+## 0.3.0-beta.3
 
 - Hassfest-Konformität: Integration wird ausschließlich über Konfigurationseinträge eingerichtet; die optionalen HTTP- und Frontend-Abhängigkeiten sind im Manifest deklariert.
 
@@ -9,6 +9,9 @@
 - Timerzuordnung anhand der eindeutigen Sender-ID bzw. des Sendernamens. Der Topas kann für dieselbe Aufnahme eine andere Programmplatznummer melden als die Senderliste; doppelte Timer und fehlende Aufnahmemarkierungen werden damit vermieden. Mehrdeutige Zuordnungen werden nicht geraten.
 
 - Timer-Prüfung: EPG-Abfragefenster um je eine Stunde erweitern, weil der Topas bei kurzen, exakt begrenzten Abfragen passende Sendungen auslassen kann. Die genaue Event-ID, Start- und Endzeit bleiben unverändert Voraussetzung für eine Aufnahme.
+
+- Praxistest am Topas 65TY91 (V2.33A): Futurama-Aufnahme im Archiv bestätigt, vorhandene Timer korrekt markiert und gegen erneute Programmierung gesperrt; Scrollposition beim Anwählen und Scrollen bestätigt. 204 Python-Tests und beide Chromium-Kartentests erfolgreich; EPG-Scrolltests zuvor auch in Firefox bestanden.
+- Experimenteller, ausschließlich lesender PVR-Archivzugriff im lokalen Konsolentool (Media Server muss aktiviert sein); noch nicht Teil der Home-Assistant-Integration.
 
 ## 0.3.0-beta.2
 
