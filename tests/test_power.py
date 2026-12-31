@@ -29,6 +29,7 @@ def load_module():
     with patch.dict(sys.modules, {"test_metz": module, "homeassistant.const": fake,
                                   "voluptuous": Mock(), "homeassistant.core": Mock(),
                                   "homeassistant.helpers.service": Mock(),
+                                  "homeassistant.helpers.config_validation": Mock(),
                                   "homeassistant.exceptions": fake,
                                   "homeassistant.helpers.update_coordinator": fake}):
         spec.loader.exec_module(module)

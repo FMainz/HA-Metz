@@ -8,6 +8,18 @@ from test_power import load_module
 
 
 class SetupTest(unittest.IsolatedAsyncioTestCase):
+    async def test_config_entry_schema_and_setup_without_frontend(self):
+        m = load_module()
+        m.config_entry_only_config_schema.assert_called_once_with(m.DOMAIN)
+        self.assertIs(m.CONFIG_SCHEMA, m.config_entry_only_config_schema.return_value)
+        hass = Mock(config=Mock(components=set()))
+        hass.http.async_register_static_paths = AsyncMock()
+        self.assertTrue(await m.async_setup(hass, {}))
+        hass.http.async_register_static_paths.assert_not_awaited()
+        self.assertEqual(
+            len(m.services.async_register_platform_entity_service.call_args_list), 10
+        )
+
     async def test_frontend_and_all_actions_registered(self):
         m = load_module()
         hass = Mock(config=Mock(components={"frontend"}))

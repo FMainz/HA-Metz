@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from homeassistant.helpers.config_validation import config_entry_only_config_schema
+
 from .const import DOMAIN, PLATFORMS
 from .coordinator import Coordinator
 from .schedule_cache import ScheduleCache
@@ -12,6 +14,9 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.typing import ConfigType
+
+
+CONFIG_SCHEMA = config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
